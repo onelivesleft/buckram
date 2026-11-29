@@ -209,7 +209,7 @@ handle :: (line: string) {
             return
         }
         // Anything else is the core's.
-        if code, output, errors, timed_out := System.run_with(⟨input: line⟩, core) {
+        if code, output, errors, _ := System.run_with(⟨input: line⟩, core) {
             if errors.count > 0 then write(.ERROR, errors)
             answer := String.trim(output)
             if answer.count > 0 {

@@ -646,7 +646,7 @@ wrong_type :: (value: Json.Json_Value, type: string -> string) {
             for item, i: list {
                 *whole := false
                 if item is number {
-                    if n := String.to_i64(number) is not invalid or too_big { whole = true }
+                    if _ := String.to_i64(number) is not invalid or too_big { whole = true }
                 }
                 if !whole then return "is a list of whole numbers, and its item «i + 1» is «described(item)»"
             }
