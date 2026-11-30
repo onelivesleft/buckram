@@ -5,11 +5,23 @@
 //
 //     buckram.exe [project folder]      (the folder it's started in, if none)
 //
-// It answers initialize itself. For any other message it starts
+// It answers initialize and ping itself. For any other message it starts
 // buckram_core.exe (buckram_core on Linux) beside it afresh, in the project's folder, gives it
 // the message as its standard input, and passes on its answer; so a
 // rebuilt core, or a changed buckram.json, is in use from the next message
 // on, with nothing to restart. Nothing reaches the core on a command line.
+//
+// Each message is answered as soon as it can be, whatever else is running:
+// the main thread only reads, answering initialize and ping, and hands each
+// message for the core to one of WORKERS threads, so a long call (a build of
+// ten minutes) holds up nothing but itself; one thread writes every answer,
+// a line each, so none are mixed. tools/list's answer is kept in the
+// system's temporary folder, for this project, with the core's and
+// buckram.json's sizes and times it's for: while they're the same, the next
+// tools/list (a new session's first, say) is answered from it, with no core
+// to start. A client gives up on a server whose initialize or tools/list
+// takes too long (30 seconds, or so), and on a machine busy with builds and
+// tests, starting a core can take far longer.
 //
 // When buckram.json or the core has changed since the last message, it
 // tells the client its tools have changed
@@ -31,6 +43,7 @@
 #import System
 #import Json
 #import Time
+#import Hash
 
 // Its version (semantic versioning), from `VERSION`, which installing bumps
 // (tools/install.rain): MCP's serverInfo gives it.
@@ -53,11 +66,38 @@ Seen :: struct {
     modified: Time.Timestamp
 }
 
-own_path: string                     // this program's
 core: string                         // the core's path
 config: string                       // buckram.json's
-seen_core: Seen
+tools_cache: string                  // where tools/list's answer is kept
+
+LIST_CHANGED :: #"{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"#
+WORKERS :: 8                         // the core's messages run at once
+// Linux's System.run reads the environment the main thread keeps (OS_Linux's
+// environment table), so there the core's messages run on the main thread,
+// one at a time, and its answers are written as they come.
+THREADED :: #program.os == .WINDOWS
+seen_core: Seen                      // (unthreaded: what the core and buckram.json were)
 seen_config: Seen
+
+// A message for the core, with what answers it if the core can't: its id
+// (as JSON); and for tools/list, the file its answer is kept in, and the
+// state of the core and buckram.json it's for.
+Job :: struct {
+    line: string
+    id: string
+    cache: string
+    stamp: string
+}
+
+// A line for standard output, and whether it's the core's answer (after
+// which the writer looks for a changed core or buckram.json).
+Output :: struct {
+    text: string
+    from_core: bool
+}
+
+jobs: Channel(Job, closes: true) = ⟨max_count: 1024⟩
+output: Channel(Output, closes: true) = ⟨max_count: 1024⟩
 
 main :: (args: [] string) {
     // The core is beside this program (its path made whole before the
@@ -80,7 +120,6 @@ main :: (args: [] string) {
             run_from_copy(args)
         }
     }
-    own_path = own
     core = File.join_path(home, CORE)
     if args.count > 1 {
         if System.set_current_folder(args[1]) {
@@ -95,17 +134,100 @@ main :: (args: [] string) {
         }
     }
     config = File.join_path(System.current_folder(), "buckram.json")
-    seen_core = seen(core)
-    seen_config = seen(config)
+    tools_cache = cache_path(System.current_folder(), core)
+    // The writer outlasts the workers: their group ends (each joined) when
+    // input does and the core's messages are all answered; then the
+    // writer's, once it's written what's left.
+    #if THREADED {
+        *writing: Thread_Group
+        with thread_group(writing) {
+            writing.start(writer(core, config))
+            *workers: Thread_Group
+            with thread_group(workers) {
+                for _: 0 < WORKERS { workers.start(worker(core)) }
+                read_messages()
+                jobs.close()
+            }
+            output.close()
+        }
+    }
+    #else {
+        seen_core = seen(core)
+        seen_config = seen(config)
+        read_messages()
+    }
+}
+
+// Reads each message and hands it on, until input ends.
+read_messages :: () {
     loop {
-        // Each message in an arena of its own, released once it's answered.
+        // Each message in an arena of its own, released once it's handed on.
         *message := arena()
+        *ended := false
         `message {
             if line := read_line() {
                 handle(line)
             }
             else if end_of_input {
-                return
+                ended = true
+            }
+        }
+        if ended then return
+    }
+}
+
+// A worker: runs the core for each message it's given, until there are none.
+worker :: (core_path: string) {
+    loop {
+        if memory, job := jobs.wait() {
+            run_core(core_path, job)
+        }
+        else if closed {
+            break
+        }
+    }
+}
+
+// The writer: writes each line, and after the core's answers, says when the
+// core or buckram.json has changed since it last looked.
+writer :: (core_path: string, config_path: string) {
+    *was_core := seen(core_path)
+    *was_config := seen(config_path)
+    loop {
+        if memory, line := output.wait() {
+            echo(line.text)
+            if line.from_core {
+                now_core := seen(core_path)
+                now_config := seen(config_path)
+                if now_core != was_core or now_config != was_config {
+                    echo(LIST_CHANGED)
+                    was_core = now_core
+                    was_config = now_config
+                }
+            }
+        }
+        else if closed {
+            break
+        }
+    }
+}
+
+// Hands a line to the writer (any thread's).
+say :: (text: string, from_core: bool = false) {
+    #if THREADED {
+        *memory := arena()
+        line := `memory Output⟨String.copy(text), from_core⟩
+        if output.send_waiting(memory, line) is closed { }
+    }
+    #else {
+        echo(text)
+        if from_core {
+            now_core := seen(core)
+            now_config := seen(config)
+            if now_core != seen_core or now_config != seen_config {
+                echo(LIST_CHANGED)
+                seen_core = now_core
+                seen_config = now_config
             }
         }
     }
@@ -166,14 +288,53 @@ seen :: (path: string -> Seen) {
     }
 }
 
-// Has the core or buckram.json changed since last asked?
-changed :: (-> bool) {
-    now_core := seen(core)
-    now_config := seen(config)
-    different := now_core != seen_core or now_config != seen_config
-    seen_core = now_core
-    seen_config = now_config
-    return different
+// The core's and buckram.json's state, as text: what a kept tools/list is for.
+stamp :: (-> string) {
+    c := seen(core)
+    g := seen(config)
+    return "«c.there» «c.size» «i64'c.modified» «g.there» «g.size» «i64'g.modified»"
+}
+
+// Where tools/list's answer is kept for a project and a core (two buckrams
+// may serve one project): the system's temporary folder, named by both
+// paths (Meow's hash of them, in any case).
+cache_path :: (project: string, core_path: string -> string) {
+    *folder := "/tmp"
+    `scratch {
+        #if #program.os == .WINDOWS {
+            if temp := System.environment("TEMP") { folder = temp } else if absent or os_error { }
+        }
+        #else {
+            if runtime := System.environment("XDG_RUNTIME_DIR") { folder = runtime } else if absent or os_error { }
+        }
+    }
+    hash := u64''Hash.meow([] u8'`scratch String.to_lower("«project»|«core_path»"))
+    return File.join_path(folder, "buckram-tools-«hash, ⟨base: 16⟩».json")
+}
+
+// tools/list's kept answer, given this id, if it's for the state given.
+kept_tools :: (path: string, state: string, id: string -> answer: string) [absent] {
+    *text := ""                      // (in scratch, which the caller's arena may be: no rewind)
+    `scratch {
+        if found := File.read_file(path) { text = found } else if absent or os_error { }
+    }
+    if at := String.first_index(text, "\n") is absent then fail: absent
+    if text[:at] != state then fail: absent
+    answer = #"{"jsonrpc":"2.0","id":«id»,«text[at + 1:]»"#
+}
+
+// Keeps tools/list's answer for the state given: its "result" on, after a
+// line of the state, written beside the file then moved over it, so a stub
+// reading it never sees half of one.
+keep_tools :: (path: string, state: string, answer: string) {
+    with scratch.rewind()
+    if at := String.first_index(answer, #","result":"#) is absent then return
+    now := i64'Time.now()
+    beside := `scratch "«path».«now».new"
+    if File.write_file(beside, `scratch "«state»\n«answer[at + 1:]»") is absent or os_error then return
+    if File.rename_file(beside, path) is absent or os_error {
+        if File.delete_file(beside) is absent or os_error { }
+    }
 }
 
 handle :: (line: string) {
@@ -195,7 +356,7 @@ handle :: (line: string) {
             if p := Json.member(request, "params") is not absent { params = p }
         }
         else if bad_json {
-            respond_error(Json.Json_Value.none, -32700, "this isn't JSON: «bad_json.why» (at byte «bad_json.at»)")
+            say(error_text("null", -32700, "this isn't JSON: «bad_json.why» (at byte «bad_json.at»)"))
             return
         }
         if method == "initialize" {
@@ -205,32 +366,63 @@ handle :: (line: string) {
         if !has_id {
             // A notification: nothing to answer. Once a session has started,
             // its client is told the tools may differ from a list it kept.
-            if method == "notifications/initialized" then tools_changed()
+            if method == "notifications/initialized" then say(LIST_CHANGED)
             return
         }
-        // Anything else is the core's.
-        if code, output, errors, _ := System.run_with(⟨input: line⟩, core) {
-            if errors.count > 0 then write(.ERROR, errors)
-            answer := String.trim(output)
-            if answer.count > 0 {
-                echo(answer)
+        id_text := Json.to_json(id)
+        if method == "ping" {
+            say(#"{"jsonrpc":"2.0","id":«id_text»,"result":{}}"#)
+            return
+        }
+        // tools/list, from its kept answer while that's for the core and
+        // buckram.json as they are.
+        *cache := ""
+        *state := ""
+        if method == "tools/list" {
+            state = stamp()
+            if answer := kept_tools(tools_cache, state, id_text) {
+                say(answer)
+                return
             }
-            else {
-                respond_error(id, -32603, "buckram's core gave no answer (it exited with «code»)")
+            else if absent {
+                cache = tools_cache
             }
         }
-        else if absent {
-            respond_error(id, -32603, "buckram's core isn't there: «core» (build it beside this, «File.file_name(own_path)»)")
+        // Anything else is the core's, on a worker.
+        #if THREADED {
+            *memory := arena()
+            job := `memory Job⟨String.copy(line), String.copy(id_text), String.copy(cache), String.copy(state)⟩
+            if jobs.send_waiting(memory, job) is closed { }
         }
-        else if os_error {
-            respond_error(id, -32603, "buckram's core couldn't be started: «os_error»")
+        #else {
+            run_core(core, ⟨line, id_text, cache, state⟩)
         }
-        if changed() then tools_changed()
     }
 }
 
-tools_changed :: () {
-    echo(#"{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"#)
+// Runs the core with a message, and hands on its answer (and keeps
+// tools/list's).
+run_core :: (core_path: string, job: Job) {
+    with scratch.rewind()
+    `scratch {
+        if code, out, errors, _ := System.run_with(⟨input: job.line⟩, core_path) {
+            if errors.count > 0 then write(.ERROR, errors)
+            answer := String.trim(out)
+            if answer.count > 0 {
+                say(answer, true)
+                if job.cache != "" then keep_tools(job.cache, job.stamp, answer)
+            }
+            else {
+                say(error_text(job.id, -32603, "buckram's core gave no answer (it exited with «code»)"), true)
+            }
+        }
+        else if absent {
+            say(error_text(job.id, -32603, "buckram's core isn't there: «core_path» (build it beside buckram's stub)"), true)
+        }
+        else if os_error {
+            say(error_text(job.id, -32603, "buckram's core couldn't be started: «os_error»"), true)
+        }
+    }
 }
 
 initialize :: (id: Json.Json_Value, params: Json.Json_Value) {
@@ -248,19 +440,15 @@ initialize :: (id: Json.Json_Value, params: Json.Json_Value) {
         out.add(#","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"buckram","version":"«VERSION»"},"instructions":"#)
         Json.write_json_text(out, INSTRUCTIONS)
         out.add("}}")
-        echo(out.build_and_reset())
+        say(out.build_and_reset())
     }
 }
 
-respond_error :: (id: Json.Json_Value, code: i64, message: string) {
-    with scratch.rewind()
-    `scratch {
-        *out: String.Builder
-        out.add(#"{"jsonrpc":"2.0","id":"#)
-        Json.write_json(out, id)
-        out.add(#","error":{"code":«code»,"message":"#)
-        Json.write_json_text(out, message)
-        out.add("}}")
-        echo(out.build_and_reset())
-    }
+// An error answer to the message whose id is given (as JSON).
+error_text :: (id: string, code: i64, message: string -> string) {
+    *out: String.Builder
+    out.add(#"{"jsonrpc":"2.0","id":"#, id, #","error":{"code":«code»,"message":"#)
+    Json.write_json_text(out, message)
+    out.add("}}")
+    return out.build_and_reset()
 }

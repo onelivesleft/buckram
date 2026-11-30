@@ -12,6 +12,7 @@ changelist is submitted keeps its version, and adds any new notes to it.
 
 ## Unreleased
 
+- The stub answers each message as soon as it can, so a busy machine no longer loses the connection: `ping` and `initialize` itself, `tools/list` from its last answer (kept in the temporary folder with the core's and `buckram.json`'s sizes and times), and on Windows the rest on 8 worker threads, so a long call (a ten-minute build) holds up no other message. Clients had been dropping buckram when a reconnection's `tools/list` waited on a core starting on a starved machine.
 - `run` takes `environment`: an object of names and values set for the program alone, over buckram's own (null removes one), through 'rain's new `System.Run_Options.environment`; the call's log line has them, as it has every argument.
 - `tools/calls.rain` reads its command line through 'rain's Arguments module: the same `[paths] [-since:<time>]`, with `-help`, and the nearest option for a misspelt one.
 

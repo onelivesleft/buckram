@@ -132,7 +132,7 @@ which parses its command line again.
 ## How it reloads
 
 `bin/buckram.exe` is a stub, which the agent's harness starts and keeps
-running. It answers `initialize` itself, and for any other message starts
+running. It answers `initialize` and `ping` itself, and for any other message starts
 `bin/buckram_core.exe` afresh, in the project's folder, gives it the message
 as its standard input, and passes on its answer. So a rebuilt core, or a
 changed `buckram.json`, is in use from the next message on: nothing needs
@@ -142,6 +142,20 @@ When `buckram.json` or the core has changed since the last message, the
 stub sends `notifications/tools/list_changed`, so the client lists the
 tools again; it says so once a session starts too, as a client may keep an
 old list.
+
+It answers each message as soon as it can, whatever else is running, as a
+client gives up on a server that's slow to answer (30 seconds or so for
+`initialize` and `tools/list`, and dropping the connection after), and on a
+machine busy with builds and tests even starting a program can take that
+long. On Windows, the main thread only reads, handing each message for the
+core to one of 8 workers, so a long call (a ten-minute build) holds up
+nothing but itself, and one thread writes the answers, a line each. On
+Linux the core's messages still run one at a time (there, 'rain's
+`System.run` reads the environment the main thread keeps). `tools/list`'s
+answer is kept in the system's temporary folder (`buckram-tools-*.json`)
+with the core's and `buckram.json`'s sizes and times: while they're the
+same, the next `tools/list`, a new session's first, is answered from it
+with no core to start.
 
 ## Using it
 

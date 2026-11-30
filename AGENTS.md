@@ -153,9 +153,15 @@ A tool's result is an error when its program exits with a code other than
 - **The files:** [src/files.rain](src/files.rain) has the `files` and
   `processes` tools. [src/stub.rain](src/stub.rain) is the stub
   (`bin/buckram.exe`), which the client starts and keeps running: it
-  answers `initialize`, and for every other message starts
+  answers `initialize` and `ping`, and for every other message starts
   `bin/buckram_core.exe` afresh in the project's folder with the message as
-  its standard input. [src/core.rain](src/core.rain) has the tools.
+  its standard input: on Windows on one of its 8 worker threads, so a long
+  call holds up no other message, a writer thread putting out each answer
+  whole (on Linux one at a time, as `System.run` there can't be called from
+  another thread yet); and `tools/list` from its last answer, kept in the
+  temporary folder, while the core and `buckram.json` are as they were. A
+  client drops a server that takes 30 s or so to answer `initialize` or
+  `tools/list`, which a busy machine's process starts can. [src/core.rain](src/core.rain) has the tools.
   [tools/calls.rain](tools/calls.rain) sums up the call logs (run with
   `rain -run`, not built).
   [build.rain](build.rain) builds both into `bin/`, for Windows and for
