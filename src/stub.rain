@@ -72,10 +72,11 @@ tools_cache: string                  // where tools/list's answer is kept
 
 LIST_CHANGED :: #"{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"#
 WORKERS :: 8                         // the core's messages run at once
-// Linux's System.run reads the environment the main thread keeps (OS_Linux's
-// environment table), so there the core's messages run on the main thread,
-// one at a time, and its answers are written as they come.
-THREADED :: #program.os == .WINDOWS
+// The core's messages run on workers, on both systems (Linux's System.run
+// works from any thread now that OS_Linux's environment is published);
+// false runs them on the main thread, one at a time, with its answers
+// written as they come.
+THREADED :: true
 seen_core: Seen                      // (unthreaded: what the core and buckram.json were)
 seen_config: Seen
 
@@ -269,9 +270,11 @@ log :: (text: string) {
     // In the copy: its file deleted (it runs on from memory), and the two
     // variables emptied, so a buckram that a tool starts makes its own.
     forget_copy :: () {
-        if copy := System.environment("BUCKRAM_COPY") is not absent or os_error {
-            if copy != "" {
-                if File.delete_file(copy) is absent or os_error { }
+        `scratch {
+            if copy := System.environment("BUCKRAM_COPY") is not absent or os_error {
+                if copy != "" {
+                    if File.delete_file(copy) is absent or os_error { }
+                }
             }
         }
         if System.set_environment("BUCKRAM_HOME", "") is os_error { }
