@@ -123,7 +123,14 @@ and otherwise the whole task. Its `arguments` is `"none"` (the default),
 `"joined"`, the same with the first joined to the run's last piece (`-test:`
 given `String` is `-test:String`). Its
 `timeout` is in seconds (600 by default), and a call can give its own (a
-number, or a string of one). A task can't have the name of one of
+number, or a string of one). Its `queue`, a name, makes its runs take
+turns with every other run of that queue's tasks in the project on this
+machine, every session's: one at a time, each waiting while another runs
+(its timeout counts from its own start; a result that waited says how
+long). It's for a task that uses the whole machine, a compiler's build,
+say, where two at once take longer than one after the other. The turn is
+a lock file in `output_folder` (`build.dolly-windows.lock`), let go as
+the run ends, however it ends. A task can't have the name of one of
 buckram's own tools.
 
 Run real programs where you can: a `.bat` file goes through `cmd.exe`,

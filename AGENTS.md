@@ -113,7 +113,9 @@ A tool's result is an error when its program exits with a code other than
    arguments added after its own) or `"joined"` (the same, the first
    joined to its run's last piece: `["rain", "-test:"]` given `String`
    runs `rain -test:String`); `timeout` is in seconds (600 by
-   default; a call can give its own). Say in each
+   default; a call can give its own); `queue`, a name, makes its runs
+   take turns with the other runs of that queue's tasks, every session's
+   (for a build that uses the whole machine). Say in each
    description what it gives back and what arguments it takes, since
    that's what the next agent reads. Call real programs, not `.bat` or
    `.cmd` files: those go through `cmd.exe`, which parses their command

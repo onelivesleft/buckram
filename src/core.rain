@@ -68,6 +68,12 @@
 // say), the project's by default: a program given as a path is that
 // folder's, so the task is the worktree's own.
 //
+// A task's "queue" (a name) makes its runs take turns with every other run
+// of that queue's tasks here, each session's buckram's: one at a time, each
+// waiting while another runs (its timeout counts from its own start), as
+// for a build that uses every processor, where two at once take longer
+// than one after the other.
+//
 // Every tool refuses a parameter it hasn't (naming those it has), or one
 // of the wrong type (saying what to give), rather than dropping it or
 // reading it as empty.
@@ -78,6 +84,12 @@
 #import System
 #import Json
 #import Time
+#if #program.os == .WINDOWS {
+    #import OS_Windows
+}
+#else {
+    #import OS_Linux
+}
 
 #include "files.rain"
 
@@ -103,6 +115,7 @@ Task :: struct {
     command: [] string           // the program, then its arguments
     takes: Takes
     timeout: f64
+    queue: string                // "": it runs whenever it's called
 }
 
 Config :: struct {
@@ -267,6 +280,9 @@ read_task :: (name: string, value: Json.Json_Value -> task: Task) [bad_task: str
         if timeout is number {
             if t := String.to_f64(number) is not invalid { task.timeout = t }
         }
+    }
+    if queue := Json.member(value, "queue") is not absent {
+        if queue is text { task.queue = text } else { fail: bad_task = "its queue is a name, a string" }
     }
 }
 
@@ -453,6 +469,7 @@ list_tools :: (out: *String.Builder) {
             out.add(",")
             *description := task.description
             if description == "" then description = "Runs the project's task '«task.name»'."
+            if task.queue != "" then description = "«description» It runs one at a time among the «task.queue» queue's tasks, every session's here, so it may wait its turn (its timeout counts from its start)."
             if task.takes != .NONE {
                 joined := if task.takes == .JOINED then " (the first joined to its last, «task.command[# - 1]»)" else ""
                 tool(out, task.name, "«description» Arguments given as a list are added after its own«joined». «FOLDER_NOTE» It's ended after «seconds_text(task.timeout)», unless given a timeout.",
@@ -744,7 +761,79 @@ run_task :: (out: *String.Builder, task: Task, arguments: Json.Json_Value) {
         tool_result(out, bad_seconds, true)
         return
     }
-    run_program(out, task.name, ⟨folder: folder, timeout: timeout⟩, program, command)
+    if task.queue == "" {
+        run_program(out, task.name, ⟨folder: folder, timeout: timeout⟩, program, command)
+        return
+    }
+    with waited := queue_turn(task.queue) {
+        *note := ""
+        if waited >= 1 then note = "(it waited «seconds_text(f64'i64'(waited + 0.5))» for its turn in the «task.queue» queue)\n"
+        run_program(out, task.name, ⟨folder: folder, timeout: timeout⟩, program, command, note)
+    }
+}
+
+// The queue's turn: its lock file's, held by this process (each call is
+// one) until the with's block ends, waiting while another holds it. Every
+// buckram of the project on this machine (each session's) takes turns so,
+// and a process lets go of the file as it ends, however it ends. `waited`
+// is how long it waited, in seconds. A lock file that can't be made or
+// opened doesn't stop the task: it runs without its turn.
+queue_turn :: #with (queue: string -> waited: f64) {
+    start := Time.instant()
+    folder := `scratch File.join_path(config.folder, config.output_folder)
+    if !File.folder_exists(folder) { if File.create_folder(folder) is os_error { } }
+    path := `scratch File.join_path(folder, "«queue».«config.machine».lock")
+    turn, held := take_turn(path)
+    waited = Time.since(start).in_seconds()
+    defer { if held then let_turn_go(turn) }
+}
+
+#if #program.os == .WINDOWS {
+    // The file opened shared with nothing, which only one process can do
+    // at a time: tried again each quarter of a second while another has it.
+    take_turn :: (path: string -> turn: OS_Windows.File_Handle, held: bool) {
+        turn = ⟨⟩
+        held = false
+        loop {
+            if file := OS_Windows.create_file(path, .WRITE, ⟨⟩, .OPEN_ALWAYS) {
+                turn = file
+                held = true
+                return
+            }
+            else if absent {
+                return
+            }
+            else if os_error {
+                if os_error != .SHARING_VIOLATION then return
+                System.sleep(250)
+            }
+        }
+    }
+
+    let_turn_go :: (turn: OS_Windows.File_Handle) {
+        OS_Windows.close_handle(turn)
+    }
+}
+#else {
+    // The file's lock (flock), which waits while another has it.
+    take_turn :: (path: string -> turn: i64, held: bool) {
+        turn = -1
+        held = false
+        if file := OS_Linux.open(path, OS_Linux.O_CREAT | OS_Linux.O_RDWR | OS_Linux.O_CLOEXEC) {
+            if OS_Linux.lock_file(file) is os_error {
+                OS_Linux.close(file)
+                return
+            }
+            turn = file
+            held = true
+        }
+        else if os_error {
+        }
+    }
+
+    let_turn_go :: (turn: i64) {
+        OS_Linux.close(turn)
+    }
 }
 
 //- Changing the tasks
