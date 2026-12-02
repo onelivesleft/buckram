@@ -106,8 +106,8 @@ main :: (args: [] string) [failed: string] {
     // (with what's new and not ignored, which a commit hasn't added yet)
     if listed, tracked, _ := System.run("git", "ls-files", "--cached", "--others", "--exclude-standard") is absent or os_error then fail: failed = "can't run git, to list buckram's files"
     if listed != 0 then fail: failed = "git ls-files failed: is this buckram's repository?"
-    if status, changed, _ := System.run("git", "status", "--porcelain", "--untracked-files=no") is absent or os_error then fail: failed = "can't run git"
-    if parsed, commit, _ := System.run("git", "rev-parse", "--short", "HEAD") is absent or os_error then fail: failed = "can't run git"
+    if _, changed, _ := System.run("git", "status", "--porcelain", "--untracked-files=no") is absent or os_error then fail: failed = "can't run git"
+    if _, commit, _ := System.run("git", "rev-parse", "--short", "HEAD") is absent or os_error then fail: failed = "can't run git"
     head := String.trim(commit)
 
     if agents := File.read_file("AGENTS.md") is absent or os_error then fail: failed = "can't read AGENTS.md"
@@ -400,7 +400,7 @@ perforce :: (folder: string, files: [] string, .. command: string -> said: strin
     *input: String.Builder
     for f: files { input.add(f, "\n") }
     given := `scratch input.build_and_reset()
-    if code, output, errors, _, _ := System.run_with(⟨folder: folder, input: given⟩, "p4", arguments..) is absent or os_error {
+    if _, output, errors, _, _ := System.run_with(⟨folder: folder, input: given⟩, "p4", arguments..) is absent or os_error {
         fail: failed = "can't run p4 (is Perforce installed? --no-p4 installs without it)"
     }
     for line: String.split(output, "\n") {
@@ -561,7 +561,7 @@ released :: (log: string, version: string, notes: string -> result: string) {
     rest := log[to:]
     heading := `scratch "## v«version»"
     if String.starts_with(rest, "«heading»\n") {
-        if inner_from, inner_to := section_at(rest, heading) is absent then return log
+        if _, inner_to := section_at(rest, heading) is absent then return log
         kept := String.trim_end(rest[:inner_to])
         result = "«before»\n\n«kept»\n«notes»\n\n«rest[inner_to:]»"
     }
