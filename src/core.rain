@@ -1306,7 +1306,7 @@ Git_Output :: struct {
 
 git_output :: (folder: string, .. arguments: string -> result: Git_Output) {
     result = ⟨⟩
-    if code, output, errors, timed_out := System.run_with(⟨folder: folder, timeout: 120⟩, "git", arguments..) {
+    if code, output, errors, timed_out, _ := System.run_with(⟨folder: folder, timeout: 120⟩, "git", arguments..) {
         result.text = output
         if code != 0 or timed_out then result = ⟨"git «String.join(arguments, " ")»: «String.trim(errors)»", true⟩
     }
@@ -1484,7 +1484,7 @@ edit_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
 // `note`, if there is one).
 run_program :: (out: *String.Builder, tool_name: string, options: System.Run_Options, program: string, arguments: [] string, note: string = "") {
     `scratch {
-        if code, output, errors, timed_out := System.run_with(options, program, arguments..) {
+        if code, output, errors, timed_out, _ := System.run_with(options, program, arguments..) {
             *text: String.Builder
             text.add(note)
             if timed_out { text.add("timed out after «seconds_text(options.timeout)», so it was ended, with what it started\n") }

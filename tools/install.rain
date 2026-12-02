@@ -400,7 +400,7 @@ perforce :: (folder: string, files: [] string, .. command: string -> said: strin
     *input: String.Builder
     for f: files { input.add(f, "\n") }
     given := `scratch input.build_and_reset()
-    if code, output, errors, _ := System.run_with(⟨folder: folder, input: given⟩, "p4", arguments..) is absent or os_error {
+    if code, output, errors, _, _ := System.run_with(⟨folder: folder, input: given⟩, "p4", arguments..) is absent or os_error {
         fail: failed = "can't run p4 (is Perforce installed? --no-p4 installs without it)"
     }
     for line: String.split(output, "\n") {
@@ -460,7 +460,7 @@ write_changelist :: (folder: string, existing: i64, description: string -> numbe
         asking.add("change")
         asking.add("-o")
         if existing != 0 then asking.add("«existing»")
-        if got, spec, problem, _ := System.run_with(⟨folder: folder⟩, "p4", asking..) is absent or os_error {
+        if got, spec, problem, _, _ := System.run_with(⟨folder: folder⟩, "p4", asking..) is absent or os_error {
             fail: failed = "can't run p4 (is Perforce installed? --no-p4 installs without it)"
         }
         if got != 0 then fail: failed = "p4 change -o: «String.trim(problem)»"
@@ -482,7 +482,7 @@ write_changelist :: (folder: string, existing: i64, description: string -> numbe
             }
         }
         if !found then fail: failed = "p4 change -o gave a form without a Description:\n«spec»"
-        if made, said, trouble, _ := System.run_with(⟨folder: folder, input: form.build_and_reset()⟩, "p4", "change", "-i") is absent or os_error then fail: failed = "can't run p4"
+        if made, said, trouble, _, _ := System.run_with(⟨folder: folder, input: form.build_and_reset()⟩, "p4", "change", "-i") is absent or os_error then fail: failed = "can't run p4"
         if made != 0 then fail: failed = "p4 change -i: «String.trim(trouble)»"
         // "Change 12345 created." or "Change 12345 updated."
         words := String.split(String.trim(said), " ")

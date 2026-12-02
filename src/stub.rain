@@ -408,7 +408,7 @@ handle :: (line: string) {
 run_core :: (core_path: string, job: Job) {
     with scratch.rewind()
     `scratch {
-        if code, out, errors, _ := System.run_with(⟨input: job.line⟩, core_path) {
+        if code, out, errors, _, _ := System.run_with(⟨input: job.line⟩, core_path) {
             if errors.count > 0 then write(.ERROR, errors)
             answer := String.trim(out)
             if answer.count > 0 {
