@@ -207,7 +207,7 @@ show :: (title: string, table: *Table(string, Stat), most: i64, by_calls: bool) 
     with scratch.rewind()
     *rows: [..] Stat
     for s: table { `scratch rows.add(s) }
-    if by_calls then rows.sort_by(more_calls)
+    if by_calls then rows.merge_sort(more_calls)
     echo("")
     echo("«title» («table.count»)")
     echo("   calls errors   %  quick   total s   avg ms    max ms  name")
@@ -293,13 +293,13 @@ main :: (args: [] string) [usage: string] {
     show("By day (UTC)", totals.days, 100, false)
     show("Commands made most often", totals.commands, MOST, true)
     show("What the errors said", totals.said, MOST, true)
-    totals.slow.sort_by(slower)
+    totals.slow.merge_sort(slower)
     slowest := if totals.slow.count > 15 then 15 else totals.slow.count
     show_calls("Slowest calls", totals.slow[:slowest])
     // In time order, as several logs may be read.
-    totals.failed.sort_by(earlier)
+    totals.failed.merge_sort(earlier)
     start := if totals.failed.count > LATEST then totals.failed.count - LATEST else 0
     show_calls("Latest errors", totals.failed[start:])
-    totals.quick.sort_by(earlier)
+    totals.quick.merge_sort(earlier)
     show_calls("Quick errors, and edit's", totals.quick)
 }
