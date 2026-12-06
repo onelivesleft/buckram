@@ -53,7 +53,7 @@ build_one :: (compiler: string, here: string, old: string, source: string, exe: 
         if code, output, errors := System.run(compiler, File.join_path(here, source), "-os:«os»", "-out:«built»") {
             // What a build through LLVM leaves beside it (its IR, object, and
             // clang's messages): not buckram's.
-            for leftover: [] string⟨".ll", ".o", ".llvm.txt"⟩ {
+            for leftover: [] string⌈".ll", ".o", ".llvm.txt"⌋ {
                 if File.delete_file("«built»«leftover»") is absent or os_error { }
             }
             if code != 0 or !File.file_exists(built) {

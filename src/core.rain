@@ -102,7 +102,7 @@ DEFAULT_TIMEOUT : f64 : 600
 // fetch, tag, branch, init, clone, ...): nothing they do can lose work, so
 // nothing is saved before them.
 LOOKING :: "init clone status diff log show add commit grep ls-files ls-tree cat-file rev-parse rev-list merge-base for-each-ref blame describe shortlog fetch remote tag branch notes config help version check-ignore count-objects fsck name-rev show-ref symbolic-ref var whatchanged range-diff format-patch archive bundle verify-commit verify-tag"
-OWN_TOOLS :: [] string ⟨"run", "git", "edit", "files", "processes", "task", "add_task", "remove_task"⟩
+OWN_TOOLS :: [] string ⌈"run", "git", "edit", "files", "processes", "task", "add_task", "remove_task"⌋
 CONFIG_FILE :: "buckram.json"
 
 // What a task takes: nothing, a list added after its run, or a list whose
@@ -1367,7 +1367,7 @@ read_edit :: (item: Json.Json_Value, k: i64 -> e: Edit, error: string) {
         error = "edit «k» isn't an object: each is {file, old, new}, with count if not 1"
         return
     }
-    for name: [] string⟨"file", "old", "new"⟩ {
+    for name: [] string⌈"file", "old", "new"⌋ {
         if found := Json.member(item, name) {
             if found is text {
                 if name == "file" then e.file = text

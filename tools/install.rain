@@ -57,15 +57,15 @@ Build :: struct {
     os: string
 }
 
-BUILDS :: [] Build⟨
+BUILDS :: [] Build⌈
     ⟨source: "src/stub.rain", out: "build/install/windows/buckram.exe", os: "windows"⟩,
     ⟨source: "src/core.rain", out: "build/install/windows/buckram_core.exe", os: "windows"⟩,
     ⟨source: "src/stub.rain", out: "build/install/linux/buckram", os: "linux"⟩,
     ⟨source: "src/core.rain", out: "build/install/linux/buckram_core", os: "linux"⟩
-⟩
+⌋
 
 // Left out of Tools/Buckram: a path that starts with one of these.
-LEFT_OUT :: [] string⟨"bin/", "tools/install.", ".gitignore", ".gitattributes"⟩
+LEFT_OUT :: [] string⌈"bin/", "tools/install.", ".gitignore", ".gitattributes"⌋
 
 // A change to a document: its old text, which must be there, made new (the
 // first, or every one).
@@ -119,7 +119,7 @@ main :: (args: [] string) [failed: string] {
     if at := String.first_index(agents, WORKING_ON) is absent then fail: failed = "AGENTS.md has no «String.trim(WORKING_ON)» heading: tools/install.rain's buckram.md needs updating"
     using := "«agents[:at + 1]»## Working on buckram\n\nIts source, building it and its tests: `Buckram/AGENTS.md`.\n"
     stub := "«destination»/buckram.exe"
-    instructions := [] Edit⟨
+    instructions := [] Edit⌈
         ⟨old: "This file is for agents: setting buckram up in a project, using\nit, and working on buckram itself. [README.md](README.md) describes it for\npeople.",
          new: "This file is for agents: setting buckram up in a project, and using\nit. `Buckram/AGENTS.md` is about working on it, and `Buckram/README.md`\ndescribes it for people."⟩,
         ⟨old: "1. **Nothing to build:** `bin/buckram.exe` and `bin/buckram_core.exe`\n   (Windows), and `bin/buckram` and `bin/buckram_core` (Linux, x86-64),\n   are in the repository (build them again only after changing `src/`;\n   see below).",
@@ -127,15 +127,15 @@ main :: (args: [] string) [failed: string] {
         ⟨old: "c:/repos/buckram/bin/buckram.exe", new: stub, every: true⟩,
         ⟨old: "On Linux, the command is `bin/buckram` (no `.exe`).", new: "On Linux, the command is `buckram-linux`, next to this file."⟩,
         ⟨old: "c:/repos/buckram/tools/calls.rain", new: "«destination»/Buckram/tools/calls.rain", every: true⟩
-    ⟩
+    ⌋
     buckram_md := edited(using, "AGENTS.md", instructions)
     if buckram_md == "" then fail: failed = "AGENTS.md has changed: tools/install.rain's changes to it need updating"
 
     // Buckram/AGENTS.md and README.md: as they are, saying what this copy is.
     note := "> This is a copy of buckram's source (github.com/onelivesleft/buckram, at «head»),\n> installed by its tools/install.rain, without bin/: its programs are the\n> release builds beside this folder (../buckram.exe, ../buckram_core.exe,\n> ../buckram-linux, ../buckram_core). Change it there, not here.\n\n"
-    agents_md := edited(agents, "AGENTS.md", [] Edit⟨⟨old: "# Working with buckram\n\n", new: "# Working with buckram\n\n«note»"⟩⟩)
+    agents_md := edited(agents, "AGENTS.md", [] Edit⌈⟨old: "# Working with buckram\n\n", new: "# Working with buckram\n\n«note»"⟩⌋)
     if agents_md == "" then fail: failed = "AGENTS.md has changed: tools/install.rain's changes to it need updating"
-    readme_md := edited(readme, "README.md", [] Edit⟨⟨old: "# buckram\n\n", new: "# buckram\n\n«note»"⟩⟩)
+    readme_md := edited(readme, "README.md", [] Edit⌈⟨old: "# buckram\n\n", new: "# buckram\n\n«note»"⟩⌋)
     if readme_md == "" then fail: failed = "README.md has changed: tools/install.rain's changes to it need updating"
 
     // Everything the install puts in place.
@@ -201,7 +201,7 @@ main :: (args: [] string) [failed: string] {
     if notes := unreleased_notes(log) is absent then fail: failed = "CHANGELOG.md has no «UNRELEASED» heading, for what's changed"
     *pending: i64 = 0
     if use_p4 {
-        if number := pending_changelist(destination, [] string⟨exe, core, linux, linux_core, md, "«folder»/..."⟩) is failed then fail: failed = failed
+        if number := pending_changelist(destination, [] string⌈exe, core, linux, linux_core, md, "«folder»/..."⌋) is failed then fail: failed = failed
         pending = number
     }
     *version := current
@@ -273,7 +273,7 @@ main :: (args: [] string) [failed: string] {
 
     //- the programs: each made writable (without Perforce, read-only
     // perhaps), and a running one renamed aside
-    for path: [] string⟨exe, core, linux, linux_core, md⟩ {
+    for path: [] string⌈exe, core, linux, linux_core, md⌋ {
         if replaceable(path, destination) is failed then fail: failed = failed
     }
 
