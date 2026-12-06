@@ -165,13 +165,11 @@ read_messages :: () {
         // Each message in an arena of its own, released once it's handed on.
         *message := arena()
         *ended := false
-        `message {
-            if line := read_line() {
-                handle(line)
-            }
-            else if end_of_input {
-                ended = true
-            }
+        if line := `message read_line() {
+            handle(line)
+        }
+        else if end_of_input {
+            ended = true
         }
         if ended then return
     }
@@ -270,11 +268,9 @@ log :: (text: string) {
     // In the copy: its file deleted (it runs on from memory), and the two
     // variables emptied, so a buckram that a tool starts makes its own.
     forget_copy :: () {
-        `scratch {
-            if copy := System.environment("BUCKRAM_COPY") is not absent or os_error {
-                if copy != "" {
-                    if File.delete_file(copy) is absent or os_error { }
-                }
+        if copy := `scratch System.environment("BUCKRAM_COPY") is not absent or os_error {
+            if copy != "" {
+                if File.delete_file(copy) is absent or os_error { }
             }
         }
         if System.set_environment("BUCKRAM_HOME", "") is os_error { }
@@ -318,9 +314,7 @@ cache_path :: (project: string, core_path: string -> string) {
 // tools/list's kept answer, given this id, if it's for the state given.
 kept_tools :: (path: string, state: string, id: string -> answer: string) [absent] {
     *text := ""                      // (in scratch, which the caller's arena may be: no rewind)
-    `scratch {
-        if found := File.read_file(path) { text = found } else if absent or os_error { }
-    }
+    if found := `scratch File.read_file(path) { text = found } else if absent or os_error { }
     if at := String.first_index(text, "\n") is absent then fail: absent
     if text[:at] != state then fail: absent
     answer = #"{"jsonrpc":"2.0","id":«id»,«text[at + 1:]»"#

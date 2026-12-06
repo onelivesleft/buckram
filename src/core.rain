@@ -176,16 +176,14 @@ load_config :: (-> loaded: Config) {
     *elsewhere: [..] Elsewhere
     *contents := ""                              // (in scratch: what's parsed from it is copied)
     *read := false
-    `scratch {
-        if found := File.read_file(File.join_path(loaded.folder, CONFIG_FILE)) is {
-            case absent: _
-            case os_error:
-                log("buckram.json can't be read («os_error»)")
-        }
-        else {
-            contents = found
-            read = true
-        }
+    if found := `scratch File.read_file(File.join_path(loaded.folder, CONFIG_FILE)) is {
+        case absent: _
+        case os_error:
+            log("buckram.json can't be read («os_error»)")
+    }
+    else {
+        contents = found
+        read = true
     }
     if read {
         if value := Json.parse_json(contents) {
@@ -845,17 +843,15 @@ read_config_file :: (-> value: Json.Json_Value) [bad_config: string] {
     *read := false
     *unreadable := false
     *why: File.System_Error
-    `scratch {
-        if found := File.read_file(File.join_path(config.folder, CONFIG_FILE)) is {
-            case absent: _
-            case os_error:
-                unreadable = true
-                why = os_error
-        }
-        else {
-            contents = found
-            read = true
-        }
+    if found := `scratch File.read_file(File.join_path(config.folder, CONFIG_FILE)) is {
+        case absent: _
+        case os_error:
+            unreadable = true
+            why = os_error
+    }
+    else {
+        contents = found
+        read = true
     }
     if unreadable then fail: bad_config = "«CONFIG_FILE» can't be read («why»)"
     if read {
@@ -1236,13 +1232,11 @@ save_working_tree :: (folder: string, operation: string -> commit: string) [fail
     // or worktree isn't this folder's.
     *had_index_file := false
     *index_file_was := ""
-    `scratch {
-        if value := System.environment("GIT_INDEX_FILE") {
-            had_index_file = true
-            index_file_was = value
-        }
-        else if absent or os_error {
-        }
+    if value := `scratch System.environment("GIT_INDEX_FILE") {
+        had_index_file = true
+        index_file_was = value
+    }
+    else if absent or os_error {
     }
     if System.set_environment("GIT_INDEX_FILE", copy.text) is os_error then fail: failed = "GIT_INDEX_FILE can't be set"
     added := git_output(folder, "add", "-A")
@@ -1483,32 +1477,30 @@ edit_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
 // Runs it, and gives back what happened as the tool's result (after the
 // `note`, if there is one).
 run_program :: (out: *String.Builder, tool_name: string, options: System.Run_Options, program: string, arguments: [] string, note: string = "") {
-    `scratch {
-        if code, output, errors, timed_out, _ := System.run_with(options, program, arguments..) {
-            *text: String.Builder
-            text.add(note)
-            if timed_out { text.add("timed out after «seconds_text(options.timeout)», so it was ended, with what it started\n") }
-            else { text.add("exit code «code»\n") }
-            text.add(output)
-            if errors.count > 0 {
-                if output.count > 0 and !String.ends_with(output, "\n") then text.add("\n")
-                text.add("--- errors ---\n", errors)
-            }
-            tool_result(out, limited(tool_name, text.build_and_reset()), timed_out or code != 0)
-            if timed_out or code != 0 {
-                *said := first_line(errors)
-                if said == "" then said = first_line(output)
-                *head := "exit code «code»"
-                if timed_out then head = "timed out after «seconds_text(options.timeout)»"
-                if said == "" { why_failed = `global String.copy(head) } else { why_failed = `global "«head»: «said»" }
-            }
+    if code, output, errors, timed_out, _ := `scratch System.run_with(options, program, arguments..) {
+        *text: String.Builder
+        text.add(note)
+        if timed_out { text.add("timed out after «seconds_text(options.timeout)», so it was ended, with what it started\n") }
+        else { text.add("exit code «code»\n") }
+        text.add(output)
+        if errors.count > 0 {
+            if output.count > 0 and !String.ends_with(output, "\n") then text.add("\n")
+            text.add("--- errors ---\n", errors)
         }
-        else if absent {
-            tool_result(out, "there's no program '«program»' (a path, or a name on the PATH)", true)
+        tool_result(out, limited(tool_name, text.build_and_reset()), timed_out or code != 0)
+        if timed_out or code != 0 {
+            *said := first_line(errors)
+            if said == "" then said = first_line(output)
+            *head := "exit code «code»"
+            if timed_out then head = "timed out after «seconds_text(options.timeout)»"
+            if said == "" { why_failed = `global String.copy(head) } else { why_failed = `global "«head»: «said»" }
         }
-        else if os_error {
-            tool_result(out, "'«program»' couldn't be run: «os_error»", true)
-        }
+    }
+    else if absent {
+        tool_result(out, "there's no program '«program»' (a path, or a name on the PATH)", true)
+    }
+    else if os_error {
+        tool_result(out, "'«program»' couldn't be run: «os_error»", true)
     }
 }
 
