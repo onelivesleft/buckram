@@ -1,9 +1,9 @@
 // buckram's core: what each of buckram's tools does, on Windows
 // (bin/buckram_core.exe) and Linux (bin/buckram_core). bin/buckram.exe or
-// bin/buckram (the stub, which the agent's harness keeps running) starts it afresh for each
-// message, in the project's folder, gives it the message as its standard
-// input, and passes on what it writes: one JSON-RPC response, on one line.
-// So a rebuilt core is in use from the next message on, and a changed
+// bin/buckram (the stub, which the agent's harness keeps running) starts it
+// afresh for each message, in the project's folder, gives it the message as its
+// standard input, and passes on what it writes: one JSON-RPC response, on one
+// line. So a rebuilt core is in use from the next message on, and a changed
 // buckram.json too, with nothing to restart. Nothing reaches it on a
 // command line: the message is its input, and the folder is where it
 // starts.
@@ -79,11 +79,12 @@
 // reading it as empty.
 
 #import Console
-#import String
 #import File
-#import System
 #import Json
+#import String
+#import System
 #import Time
+
 #if #program.os == .WINDOWS {
     #import OS_Windows
 }
@@ -96,13 +97,13 @@
 // Its version, from `VERSION`, as the stub's (installing bumps it).
 VERSION_FILE :: #data "../VERSION"
 VERSION :: String.trim(string'VERSION_FILE[:])
-PROTOCOL :: "2025-06-18"             // the MCP version given when the client asks for none
+PROTOCOL :: "2025-06-18" // the MCP version given when the client asks for none
 DEFAULT_TIMEOUT : f64 : 600
 // git's commands that only look, or only add to what's kept (add, commit,
 // fetch, tag, branch, init, clone, ...): nothing they do can lose work, so
 // nothing is saved before them.
 LOOKING :: "init clone status diff log show add commit grep ls-files ls-tree cat-file rev-parse rev-list merge-base for-each-ref blame describe shortlog fetch remote tag branch notes config help version check-ignore count-objects fsck name-rev show-ref symbolic-ref var whatchanged range-diff format-patch archive bundle verify-commit verify-tag"
-OWN_TOOLS :: [] string ⌈"run", "git", "edit", "files", "processes", "task", "add_task", "remove_task"⌋
+OWN_TOOLS :: [] string⟦"run", "git", "edit", "files", "processes", "task", "add_task", "remove_task"⟧
 CONFIG_FILE :: "buckram.json"
 
 // What a task takes: nothing, a list added after its run, or a list whose
@@ -112,25 +113,25 @@ Takes :: enum { NONE; LIST; JOINED }
 Task :: struct {
     name: string
     description: string
-    command: [] string           // the program, then its arguments
+    command: [] string // the program, then its arguments
     takes: Takes
     timeout: f64
-    queue: string                // "": it runs whenever it's called
+    queue: string // "": it runs whenever it's called
 }
 
 Config :: struct {
-    folder: string               // the project's (the one buckram was started in)
+    folder: string // the project's (the one buckram was started in)
     output_limit: i64
-    output_folder: string        // relative to `folder`
-    machine: string              // this machine and system (dolly-windows), in the names of what's kept in `output_folder`
-    tasks: [] Task               // those with a command for this system
-    elsewhere: [] Elsewhere      // those with commands only for others
+    output_folder: string // relative to `folder`
+    machine: string // this machine and system (dolly-windows), in the names of what's kept in `output_folder`
+    tasks: [] Task // those with a command for this system
+    elsewhere: [] Elsewhere // those with commands only for others
 }
 
 // A task with commands only for other systems, so not one of this one's.
 Elsewhere :: struct {
     name: string
-    systems: string              // which: "windows", say
+    systems: string // which: "windows", say
 }
 
 // The system a task's run can name, this one and the other.
@@ -147,13 +148,7 @@ config: Config
 // Why the call's result is an error, for its line in the log ("" if it
 // isn't one): set by `tool_result`, and by `run_program` for a program's.
 why_failed: string
-WHY_LIMIT :: 240                      // bytes of it kept
-
-// One message, from its input; the answer (if it needs one) to its output.
-main :: () {
-    config = load_config()
-    if line := read_line() is not end_of_input then handle(line)
-}
+WHY_LIMIT :: 240 // bytes of it kept
 
 is_own_tool :: (name: string -> bool) {
     for own: OWN_TOOLS { if own == name then return true }
@@ -164,7 +159,7 @@ log :: (text: string) {
     echo(.ERROR, "buckram: «text»")
 }
 
-//- buckram.json
+// - buckram.json
 
 load_config :: (-> loaded: Config) {
     loaded = ⟨⟩
@@ -174,7 +169,7 @@ load_config :: (-> loaded: Config) {
     loaded.machine = machine_name()
     *tasks: [..] Task
     *elsewhere: [..] Elsewhere
-    *contents := ""                              // (in scratch: what's parsed from it is copied)
+    *contents := "" // (in scratch: what's parsed from it is copied)
     *read := false
     if found := `scratch File.read_file(File.join_path(loaded.folder, CONFIG_FILE)) is {
         case absent: _
@@ -185,6 +180,7 @@ load_config :: (-> loaded: Config) {
         contents = found
         read = true
     }
+
     if read {
         if value := Json.parse_json(contents) {
             if limit := Json.member(value, "output_limit") is not absent {
@@ -192,9 +188,11 @@ load_config :: (-> loaded: Config) {
                     if n := String.to_i64(number) { if n > 64 then loaded.output_limit = n } else if invalid or too_big { log("output_limit isn't a whole number") }
                 }
             }
+
             if folder := Json.member(value, "output_folder") is not absent {
-                if folder is text { loaded.output_folder = text }
+                if folder is text then loaded.output_folder = text
             }
+
             if declared := Json.member(value, "tasks") is not absent {
                 if declared is object {
                     for name, i: object.names {
@@ -202,6 +200,7 @@ load_config :: (-> loaded: Config) {
                             log("the task '«name»' has the name of one of buckram's own tools, so it's left out")
                             continue
                         }
+
                         if task := read_task(name, object.values[i]) {
                             tasks.add(task)
                         }
@@ -219,6 +218,7 @@ load_config :: (-> loaded: Config) {
             log("buckram.json isn't JSON (at byte «bad_json.at»: «bad_json.why»), so it has no tasks")
         }
     }
+
     loaded.tasks = tasks
     loaded.elsewhere = elsewhere
 }
@@ -242,7 +242,9 @@ read_task :: (name: string, value: Json.Json_Value -> task: Task) [bad_task: str
             for system, i: object.names {
                 // (built in the global arena: a frame string here would
                 // make the region checks take `task` to be in the frame too)
-                if system != "windows" and system != "linux" then fail: bad_task = `global #"its run's systems are "windows" and "linux", not "«system»""#
+                if system != "windows" and system != "linux"
+                    fail: bad_task = `global #"its run's systems are "windows" and "linux", not "«system»""#
+
                 given := object.values[i]
                 *good := false
                 if given is list {
@@ -256,19 +258,25 @@ read_task :: (name: string, value: Json.Json_Value -> task: Task) [bad_task: str
                         `scratch { good = strings_of(list, pieces) and pieces.count > 0 }
                     }
                 }
+
                 if !good then fail: bad_task = `global "its run for «system» is a list of strings, the program first"
+
                 if system != THIS_SYSTEM {
                     if systems.count > 0 then systems.add(", ")
                     systems.add(system)
                 }
             }
-            if command.count == 0 and systems.count > 0 then fail: only_for = systems.build_and_reset()
+
+            if command.count == 0 and systems.count > 0
+                fail: only_for = systems.build_and_reset()
         }
         else {
             fail: bad_task = "its run is a list of strings (the program first), or an object of them by system: {\"windows\": [...], \"linux\": [...]}"
         }
     }
+
     if command.count == 0 then fail: bad_task = "it needs a run: the program and its arguments, as a list of strings"
+
     task.command = command
     takes := text_member(value, "arguments")
     if takes == "list" { task.takes = .LIST }
@@ -276,19 +284,23 @@ read_task :: (name: string, value: Json.Json_Value -> task: Task) [bad_task: str
     else if takes != "" and takes != "none" { fail: bad_task = #"its arguments is "none", "list" or "joined""# }
     if timeout := Json.member(value, "timeout") is not absent {
         if timeout is number {
-            if t := String.to_f64(number) is not invalid { task.timeout = t }
+            if t := String.to_f64(number) is not invalid then task.timeout = t
         }
     }
+
     if queue := Json.member(value, "queue") is not absent {
-        if queue is text { task.queue = text } else { fail: bad_task = "its queue is a name, a string" }
+        if queue is text { task.queue = text }
+        else { fail: bad_task = "its queue is a name, a string" }
     }
 }
 
 // The `items`, if they're all strings, added to the list.
 strings_of :: (items: [] Json.Json_Value, into: *[..] string -> bool) {
     for item: items {
-        if item is text { into.add(text) } else { return false }
+        if item is text { into.add(text) }
+        else { return false }
     }
+
     return true
 }
 
@@ -299,18 +311,21 @@ machine_name :: (-> string) {
     *host := ""
     `scratch {
         #if #program.os == .WINDOWS {
-            if name := System.environment("COMPUTERNAME") { host = name } else if absent or os_error { }
+            if name := System.environment("COMPUTERNAME") is not absent or os_error then host = name
         }
         #else {
-            if name := File.read_file("/proc/sys/kernel/hostname") { host = String.trim(name) } else if absent or os_error { }
+            if name := File.read_file("/proc/sys/kernel/hostname") is not absent or os_error then host = String.trim(name)
         }
     }
+
     *out: String.Builder
     for c: `scratch String.to_lower(host) {
         if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c == "-" or c == "_" { out.add_byte(c) } else { out.add("_") }
     }
+
     if out.count == 0 then out.add("unknown")
     out.add("-«THIS_SYSTEM»")
+
     return out.build_and_reset()
 }
 
@@ -322,6 +337,7 @@ elsewhere_names :: (-> string) {
         if i > 0 then names.add(", ")
         names.add("«e.name» («e.systems»)")
     }
+
     return names.build_and_reset()
 }
 
@@ -331,6 +347,7 @@ no_task :: (name: string -> string) {
     for e: config.elsewhere {
         if e.name == name then return "the task '«name»' has no command for «THIS_SYSTEM», only for «e.systems»: add one with add_task, or run what it would by hand"
     }
+
     return "there's no task '«name»' in «CONFIG_FILE» (its tasks for «THIS_SYSTEM»: «task_names()»)"
 }
 
@@ -338,6 +355,7 @@ no_task :: (name: string -> string) {
 text_member :: (value: Json.Json_Value, name: string -> string) {
     if found := Json.member(value, name) {
         if found is text then return text
+
         return ""
     }
     else if absent {
@@ -352,6 +370,7 @@ texts_member :: (value: Json.Json_Value, name: string -> [] string) {
         if found is list {
             for item: list { if item is text { texts.add(text) } }
         }
+
         return texts
     }
     else if absent {
@@ -359,12 +378,14 @@ texts_member :: (value: Json.Json_Value, name: string -> [] string) {
     }
 }
 
-//- the protocol: JSON-RPC 2.0, a message a line
+// - the protocol: JSON-RPC 2.0, a message a line
 
 handle :: (line: string) {
     with scratch.rewind()
     `scratch {
-        if String.trim(line).count == 0 then return
+        if String.trim(line).count == 0
+            return
+
         if request := Json.parse_json(line) {
             method := text_member(request, "method")
             *id: Json.Json_Value
@@ -373,23 +394,22 @@ handle :: (line: string) {
                 id = given
                 has_id = true
             }
-            if !has_id then return        // a notification (notifications/initialized, ...): nothing to answer
+
+            if !has_id then return // a notification (notifications/initialized, ...): nothing to answer
+
             *params: Json.Json_Value
-            if p := Json.member(request, "params") is not absent { params = p }
+            if p := Json.member(request, "params") is not absent then params = p
             *result: String.Builder
-            if method == "tools/list" {
-                list_tools(result)
+            if method is {
+                case "tools/list": list_tools(result)
+                case "tools/call": call_tool(result, params)
+                case "ping": result.add("{}")
+                case:
+                    respond_error(id, -32601, "there's no method '«method»'")
+
+                    return
             }
-            else if method == "tools/call" {
-                call_tool(result, params)
-            }
-            else if method == "ping" {
-                result.add("{}")
-            }
-            else {
-                respond_error(id, -32601, "there's no method '«method»'")
-                return
-            }
+
             respond(id, result.build_and_reset())
         }
         else if bad_json {
@@ -422,8 +442,7 @@ respond_error :: (id: Json.Json_Value, code: i64, message: string) {
     }
 }
 
-
-//- the tools
+// - the tools
 
 ARGUMENTS_SCHEMA :: #"{"type":"array","items":{"type":"string"}}"#
 FOLDER_NOTE :: "It runs in the project's folder, or in folder (a worktree, say: a program the task gives as a path is then that folder's)."
@@ -431,38 +450,31 @@ FOLDER_NOTE :: "It runs in the project's folder, or in folder (a worktree, say: 
 list_tools :: (out: *String.Builder) {
     `scratch {
         out.add(#"{"tools":["#)
-        tool(out, "run", "Runs a program and waits for it: the program (a path, or a name on the PATH), its arguments as a list (each arrives exactly as given), and if wanted the folder it starts in (the project's by default), its standard input, its environment variables (an object of names and values, over buckram's own for this program alone: a value of null removes one; for a program that reads its settings only from them, not for switches a command line can give), and a timeout in seconds (600 by default; it ends what the program started too). Gives its exit code, output and errors. Not git: that's the git tool's.",
-             #"{"type":"object","properties":{"program":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"input":{"type":"string"},"environment":{"type":"object","additionalProperties":{"type":["string","null"]}},"timeout":{"type":"number"}},"required":["program"]}"#)
+        tool(out, "run", "Runs a program and waits for it: the program (a path, or a name on the PATH), its arguments as a list (each arrives exactly as given), and if wanted the folder it starts in (the project's by default), its standard input, its environment variables (an object of names and values, over buckram's own for this program alone: a value of null removes one; for a program that reads its settings only from them, not for switches a command line can give), and a timeout in seconds (600 by default; it ends what the program started too). Gives its exit code, output and errors. Not git: that's the git tool's.", #"{"type":"object","properties":{"program":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"input":{"type":"string"},"environment":{"type":"object","additionalProperties":{"type":["string","null"]}},"timeout":{"type":"number"}},"required":["program"]}"#)
         out.add(",")
-        tool(out, "git", #"Runs any of git's commands (operation: status, diff, log, add, commit, checkout, reset, rebase, stash...) with more arguments as a list, in the project or in folder. A commit takes its message as message (given to git as its input, never on a command line), unless its arguments give one (--amend --no-edit, -C <commit>, --fixup=<commit>, -F <file>). Before a command that can lose uncommitted work (checkout, reset, restore, stash, clean, rebase...), the working tree is saved as a commit, untracked files too (but not ignored ones), without touching it or the index, and the result begins with the commit, from which `git restore --source=<commit> -- <path>` brings a file back (they're kept as refs/buckram/saved/* for 30 days). One that makes a loss permanent (reflog expire or delete, gc --prune, prune, a forced push or a deleted remote branch) runs only with "permanent": true: ask the user first."#,
-             #"{"type":"object","properties":{"operation":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"message":{"type":"string"},"folder":{"type":"string"},"permanent":{"type":"boolean"}},"required":["operation"]}"#)
+        tool(out, "git", #"Runs any of git's commands (operation: status, diff, log, add, commit, checkout, reset, rebase, stash...) with more arguments as a list, in the project or in folder. A commit takes its message as message (given to git as its input, never on a command line), unless its arguments give one (--amend --no-edit, -C <commit>, --fixup=<commit>, -F <file>). Before a command that can lose uncommitted work (checkout, reset, restore, stash, clean, rebase...), the working tree is saved as a commit, untracked files too (but not ignored ones), without touching it or the index, and the result begins with the commit, from which `git restore --source=<commit> -- <path>` brings a file back (they're kept as refs/buckram/saved/* for 30 days). One that makes a loss permanent (reflog expire or delete, gc --prune, prune, a forced push or a deleted remote branch) runs only with "permanent": true: ask the user first."#, #"{"type":"object","properties":{"operation":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"message":{"type":"string"},"folder":{"type":"string"},"permanent":{"type":"boolean"}},"required":["operation"]}"#)
         out.add(",")
-        tool(out, "edit", #"Makes exact replacements in files, all or none: each edit's old text must be in its file exactly count times (1 by default), and every one is replaced with new. If any edit's old text isn't found as often, nothing is written. A file with no old text ("") that doesn't exist is made with new as its contents. Paths are the project's."#,
-             #"{"type":"object","properties":{"edits":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"},"count":{"type":"integer"}},"required":["file","old","new"]}}},"required":["edits"]}"#)
+        tool(out, "edit", #"Makes exact replacements in files, all or none: each edit's old text must be in its file exactly count times (1 by default), and every one is replaced with new. If any edit's old text isn't found as often, nothing is written. A file with no old text ("") that doesn't exist is made with new as its contents. Paths are the project's."#, #"{"type":"object","properties":{"edits":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"},"count":{"type":"integer"}},"required":["file","old","new"]}}},"required":["edits"]}"#)
         out.add(",")
-        tool(out, "files", #"Files and folders, with no program to write: list (path, the project's folder by default: each entry's size, when it was last written, and its name; all: true for everything beneath it too), copy or move (from, to: a file, or a folder and all in it; files there are replaced, and the folders on the way made), and delete (paths: files, or folders with everything in them; read-only files are made writable first). Paths are the project's unless whole."#,
-             #"{"type":"object","properties":{"operation":{"type":"string","enum":["list","copy","move","delete"]},"path":{"type":"string"},"all":{"type":"boolean"},"from":{"type":"string"},"to":{"type":"string"},"paths":«ARGUMENTS_SCHEMA»},"required":["operation"]}"#)
+        tool(out, "files", #"Files and folders, with no program to write: list (path, the project's folder by default: each entry's size, when it was last written, and its name; all: true for everything beneath it too), copy or move (from, to: a file, or a folder and all in it; files there are replaced, and the folders on the way made), and delete (paths: files, or folders with everything in them; read-only files are made writable first). Paths are the project's unless whole."#, #"{"type":"object","properties":{"operation":{"type":"string","enum":["list","copy","move","delete"]},"path":{"type":"string"},"all":{"type":"boolean"},"from":{"type":"string"},"to":{"type":"string"},"paths":«ARGUMENTS_SCHEMA»},"required":["operation"]}"#)
         out.add(",")
-        tool(out, "processes", #"The running processes: list (each one's id, its parent's, and its program; name to show only those whose program's name contains it), or end (name: every process of that program, such as «EXAMPLE_PROGRAM»; or ids). buckram, and what started it (the agent's own client), are never ended."#,
-             #"{"type":"object","properties":{"operation":{"type":"string","enum":["list","end"]},"name":{"type":"string"},"ids":{"type":"array","items":{"type":"integer"}}},"required":["operation"]}"#)
+        tool(out, "processes", #"The running processes: list (each one's id, its parent's, and its program; name to show only those whose program's name contains it), or end (name: every process of that program, such as «EXAMPLE_PROGRAM»; or ids). buckram, and what started it (the agent's own client), are never ended."#, #"{"type":"object","properties":{"operation":{"type":"string","enum":["list","end"]},"name":{"type":"string"},"ids":{"type":"array","items":{"type":"integer"}}},"required":["operation"]}"#)
         out.add(",")
         *listed: String.Builder
         for task, i: config.tasks {
             if i > 0 then listed.add(", ")
             listed.add(task.name)
         }
+
         if listed.count == 0 then listed.add("none yet")
         names := listed.build_and_reset()
         *others := ""
         if config.elsewhere.count > 0 then others = " Tasks with commands only for other systems, so not here: «elsewhere_names()»."
-        tool(out, "task", "Runs one of the project's tasks (from buckram.json) by name, with arguments as a list for one that takes them, a folder to run it in (a worktree, say: its programs given as paths are then that folder's), and a timeout in seconds if not its own: the way to run a task added since the tools were last listed. Its tasks now, for «THIS_SYSTEM»: «names».«others»",
-             #"{"type":"object","properties":{"name":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"timeout":{"type":"number"}},"required":["name"]}"#)
+        tool(out, "task", "Runs one of the project's tasks (from buckram.json) by name, with arguments as a list for one that takes them, a folder to run it in (a worktree, say: its programs given as paths are then that folder's), and a timeout in seconds if not its own: the way to run a task added since the tools were last listed. Its tasks now, for «THIS_SYSTEM»: «names».«others»", #"{"type":"object","properties":{"name":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"timeout":{"type":"number"}},"required":["name"]}"#)
         out.add(",")
-        tool(out, "add_task", #"Adds a task to the project's buckram.json, or replaces one of the name: a program and its arguments (run, the program first; one given as a path is the project's), a description, whether it takes more arguments as a list (arguments: "none", "list", or "joined" for a list whose first is joined to the run's last piece, as "-test:" and a name), and a timeout in seconds. A task that has a command for each system («THIS_SYSTEM» and «OTHER_SYSTEM») gets this one's, the other's kept; so does any task when the file's tasks give a command for each, as a folder more than one system shares does (its one command stays the other's); in any other file it's one command for every system. It becomes a tool of its own once the client lists the tools again (buckram tells it to); task runs it meanwhile."#,
-             #"{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"run":«ARGUMENTS_SCHEMA»,"arguments":{"type":"string","enum":["none","list","joined"]},"timeout":{"type":"number"}},"required":["name","run"]}"#)
+        tool(out, "add_task", #"Adds a task to the project's buckram.json, or replaces one of the name: a program and its arguments (run, the program first; one given as a path is the project's), a description, whether it takes more arguments as a list (arguments: "none", "list", or "joined" for a list whose first is joined to the run's last piece, as "-test:" and a name), and a timeout in seconds. A task that has a command for each system («THIS_SYSTEM» and «OTHER_SYSTEM») gets this one's, the other's kept; so does any task when the file's tasks give a command for each, as a folder more than one system shares does (its one command stays the other's); in any other file it's one command for every system. It becomes a tool of its own once the client lists the tools again (buckram tells it to); task runs it meanwhile."#, #"{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"run":«ARGUMENTS_SCHEMA»,"arguments":{"type":"string","enum":["none","list","joined"]},"timeout":{"type":"number"}},"required":["name","run"]}"#)
         out.add(",")
-        tool(out, "remove_task", "Takes a task out of the project's buckram.json: from a task with a command for each system, only this one's («THIS_SYSTEM»'s), and the task once it has none.",
-             #"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"#)
+        tool(out, "remove_task", "Takes a task out of the project's buckram.json: from a task with a command for each system, only this one's («THIS_SYSTEM»'s), and the task once it has none.", #"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"#)
         for task: config.tasks {
             out.add(",")
             *description := task.description
@@ -470,13 +482,13 @@ list_tools :: (out: *String.Builder) {
             if task.queue != "" then description = "«description» It runs one at a time among the «task.queue» queue's tasks, every session's here, so it may wait its turn (its timeout counts from its start)."
             if task.takes != .NONE {
                 joined := if task.takes == .JOINED then " (the first joined to its last, «task.command[# - 1]»)" else ""
-                tool(out, task.name, "«description» Arguments given as a list are added after its own«joined». «FOLDER_NOTE» It's ended after «seconds_text(task.timeout)», unless given a timeout.",
-                     #"{"type":"object","properties":{"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"timeout":{"type":"number"}}}"#)
+                tool(out, task.name, "«description» Arguments given as a list are added after its own«joined». «FOLDER_NOTE» It's ended after «seconds_text(task.timeout)», unless given a timeout.", #"{"type":"object","properties":{"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"timeout":{"type":"number"}}}"#)
             }
             else {
                 tool(out, task.name, "«description» «FOLDER_NOTE» It's ended after «seconds_text(task.timeout)», unless given a timeout.", #"{"type":"object","properties":{"folder":{"type":"string"},"timeout":{"type":"number"}}}"#)
             }
         }
+
         out.add("]}")
     }
 }
@@ -493,7 +505,8 @@ call_tool :: (out: *String.Builder, params: Json.Json_Value) {
     start := Time.instant()
     name := text_member(params, "name")
     *arguments: Json.Json_Value
-    if given := Json.member(params, "arguments") is not absent { arguments = given }
+    if given := Json.member(params, "arguments") is not absent then arguments = given
+
     // (built apart, as the call's line in the log reads it too)
     *answer: String.Builder
     call_named_tool(answer, name, arguments)
@@ -508,7 +521,7 @@ ERROR_RESULT_END :: #""isError":true}"#
 record_call :: (name: string, arguments: Json.Json_Value, took: Time.Duration, result: string) {
     `scratch {
         folder := File.join_path(config.folder, config.output_folder)
-        if !File.folder_exists(folder) { if File.create_folder(folder) is os_error { } }
+        if !File.folder_exists(folder) { if File.create_folder(folder) is { case os_error: _ } }
         ms := took.whole_milliseconds()
         *line: String.Builder
         line.add(#"{"time":"#)
@@ -524,8 +537,9 @@ record_call :: (name: string, arguments: Json.Json_Value, took: Time.Duration, r
             line.add(#","why":"#)
             Json.write_json_text(line, why_failed)
         }
+
         line.add("}\n")
-        if File.append_file(File.join_path(folder, "calls.«config.machine».jsonl"), line.build_and_reset()) is absent or os_error { }
+        if File.append_file(File.join_path(folder, "calls.«config.machine».jsonl"), line.build_and_reset()) is { case absent, os_error: _ }
     }
 }
 
@@ -541,6 +555,7 @@ call_named_tool :: (out: *String.Builder, name: string, arguments: Json.Json_Val
     if name == "remove_task" { if takes_only(out, name, arguments, "name:text") then remove_task_tool(out, arguments); return }
     if name == "task" {
         if !takes_only(out, name, arguments, "name:text arguments:texts folder:text timeout:seconds") then return
+
         wanted := text_member(arguments, "name")
         for task: config.tasks {
             if task.name == wanted {
@@ -548,23 +563,29 @@ call_named_tool :: (out: *String.Builder, name: string, arguments: Json.Json_Val
                 return
             }
         }
+
         tool_result(out, no_task(wanted), true)
+
         return
     }
+
     for task: config.tasks {
         if task.name == name {
             *parameters := "folder:text timeout:seconds"
             if task.takes != .NONE then parameters = "arguments:texts folder:text timeout:seconds"
             if takes_only(out, name, arguments, parameters) then run_task(out, task, arguments)
+
             return
         }
     }
+
     for e: config.elsewhere {
         if e.name == name {
             tool_result(out, no_task(name), true)
             return
         }
     }
+
     tool_result(out, "there's no tool '«name»'", true)
 }
 
@@ -581,8 +602,10 @@ takes_only :: (out: *String.Builder, tool_name: string, arguments: Json.Json_Val
             if i > 0 then listed.add(", ")
             listed.add(before_colon(parameter))
         }
+
         names = listed.build_and_reset()
     }
+
     if arguments is object {
         for given, k: object.names {
             *type := ""
@@ -591,6 +614,7 @@ takes_only :: (out: *String.Builder, tool_name: string, arguments: Json.Json_Val
                 tool_result(out, "«tool_name» has no parameter '«given»' (its parameters: «names»)", true)
                 return false
             }
+
             why := `scratch wrong_type(object.values[k], type)
             if why != "" {
                 tool_result(out, "«possessive(tool_name)» «given» «why»", true)
@@ -598,77 +622,94 @@ takes_only :: (out: *String.Builder, tool_name: string, arguments: Json.Json_Val
             }
         }
     }
+
     return true
 }
 
 before_colon :: (parameter: string -> string) {
-    if at := String.first_index(parameter, ":") { return parameter[:at] } else if absent { return parameter }
+    if at := String.first_index(parameter, ":") { return parameter[:at] }
+    else if absent { return parameter }
 }
 
 after_colon :: (parameter: string -> string) {
-    if at := String.first_index(parameter, ":") { return parameter[at + 1:] } else if absent { return "" }
+    if at := String.first_index(parameter, ":") { return parameter[at + 1:] }
+    else if absent { return "" }
 }
 
 // What's wrong with a parameter's `value` for its `type` ("is text, not the
 // number 5"), or "".
 wrong_type :: (value: Json.Json_Value, type: string -> string) {
     if value is none then return ""
-    if type == "text" {
-        if value is text then return ""
-        if value is number then return #"is text, not «described(value)»: give it in quotes, "«number»""#
-        return "is text, not «described(value)»"
-    }
-    if type == "bool" {
-        if value is boolean then return ""
-        return "is true or false, not «described(value)»"
-    }
-    if type == "seconds" {
-        if value is number then return ""
-        if value is text then return ""          // (read as a number when it's used)
-        return "is a number of seconds, not «described(value)»"
-    }
-    if type == "list" {
-        if value is list then return ""
-        if value is object then return "is a list, not an object: put it in one, [{...}]"
-        return "is a list, not «described(value)»"
-    }
-    if type == "texts" {
-        if value is list {
-            for item, i: list {
-                if item is text { continue }
-                if item is number then return #"is a list of text, and its item «i + 1» is «described(item)»: give it in quotes, "«number»""#
-                return "is a list of text, and its item «i + 1» is «described(item)»"
-            }
-            return ""
-        }
-        if value is text then return #"is a list of text, not «described(value)»: give it as a list, ["«text»"]"#
-        return "is a list of text, not «described(value)»"
-    }
-    if type == "variables" {
-        if value is object {
-            for item, i: object.values {
-                variable := object.names[i]
-                if variable.count == 0 or String.contains(variable, "=") then return #"is an object of names and values, and "«variable»" isn't a name: a name is some text, with no = in it"#
-                if item is text or none { continue }
-                return #"is an object of names and values, and «object.names[i]»'s is «described(item)»: give it as text, or null to remove it"#
-            }
-            return ""
-        }
-        return #"is an object of names and values, not «described(value)»: {"NAME": "value"}"#
-    }
-    if type == "integers" {
-        if value is list {
-            for item, i: list {
-                *whole := false
-                if item is number {
-                    if _ := String.to_i64(number) is not invalid or too_big { whole = true }
+
+    if type is {
+        case "text":
+            if value is text then return ""
+            if value is number then return #"is text, not «described(value)»: give it in quotes, "«number»""#
+
+            return "is text, not «described(value)»"
+        case "bool":
+            if value is boolean then return ""
+
+            return "is true or false, not «described(value)»"
+        case "seconds":
+            if value is number then return ""
+            if value is text then return "" // (read as a number when it's used)
+
+            return "is a number of seconds, not «described(value)»"
+        case "list":
+            if value is list then return ""
+            if value is object then return "is a list, not an object: put it in one, [{...}]"
+
+            return "is a list, not «described(value)»"
+        case "texts":
+            if value is list {
+                for item, i: list {
+                    if item is text then continue
+                    if item is number then return #"is a list of text, and its item «i + 1» is «described(item)»: give it in quotes, "«number»""#
+
+                    return "is a list of text, and its item «i + 1» is «described(item)»"
                 }
-                if !whole then return "is a list of whole numbers, and its item «i + 1» is «described(item)»"
+
+                return ""
             }
-            return ""
-        }
-        return "is a list of whole numbers, not «described(value)»"
+
+            if value is text then return #"is a list of text, not «described(value)»: give it as a list, ["«text»"]"#
+
+            return "is a list of text, not «described(value)»"
+        case "variables":
+            if value is object {
+                for item, i: object.values {
+                    variable := object.names[i]
+                    if variable.count == 0 or String.contains(variable, "=")
+                        return #"is an object of names and values, and "«variable»" isn't a name: a name is some text, with no = in it"#
+
+                    if item is text or none then continue
+
+                    return #"is an object of names and values, and «object.names[i]»'s is «described(item)»: give it as text, or null to remove it"#
+                }
+
+                return ""
+            }
+
+            return #"is an object of names and values, not «described(value)»: {"NAME": "value"}"#
+        case "integers":
+            if value is list {
+                for item, i: list {
+                    *whole := false
+                    if item is number {
+                        if _ := String.to_i64(number) is not invalid or too_big then whole = true
+                    }
+
+                    if !whole then return "is a list of whole numbers, and its item «i + 1» is «described(item)»"
+                }
+
+                return ""
+            }
+
+            return "is a list of whole numbers, not «described(value)»"
+        case: _
     }
+
     return ""
 }
 
@@ -680,10 +721,14 @@ possessive :: (name: string -> string) {
 // A JSON value in words: the number 5, the text "x", true, a list.
 described :: (value: Json.Json_Value -> string) {
     if value is none then return "null"
-    if value is boolean { return if boolean then "true" else "false" }
+
+    if value is boolean
+        return if boolean then "true" else "false"
+
     if value is number then return "the number «number»"
     if value is text then return #"the text "«text»""#
     if value is list then return "a list"
+
     return "an object"
 }
 
@@ -702,10 +747,16 @@ seconds_member :: (value: Json.Json_Value, name: string, fallback: f64 -> second
             // not given
         }
         else if found is number {
-            if s := String.to_f64(number) { seconds = s } else if invalid { fail: bad_seconds = "«name» is a number of seconds, not «number»" }
+            if s := String.to_f64(number) is invalid
+                fail: bad_seconds = "«name» is a number of seconds, not «number»"
+
+            seconds = s
         }
         else if found is text {
-            if s := String.to_f64(String.trim(text)) { seconds = s } else if invalid { fail: bad_seconds = "«name» is a number of seconds, not '«text»'" }
+            if s := String.to_f64(String.trim(text)) is invalid
+                fail: bad_seconds = "«name» is a number of seconds, not '«text»'"
+
+            seconds = s
         }
         else {
             fail: bad_seconds = "«name» is a number of seconds"
@@ -719,7 +770,9 @@ task_names :: (-> string) {
         if i > 0 then names.add(", ")
         names.add(task.name)
     }
+
     if names.count == 0 then names.add("none")
+
     return names.build_and_reset()
 }
 
@@ -737,6 +790,7 @@ run_task :: (out: *String.Builder, task: Task, arguments: Json.Json_Value) {
             }
         }
     }
+
     // Its folder: the project's, or the one given (a worktree), whose
     // program a path gives (build/rain.exe) is.
     *folder := config.folder
@@ -748,21 +802,23 @@ run_task :: (out: *String.Builder, task: Task, arguments: Json.Json_Value) {
             return
         }
     }
+
     *program := task.command[0]
     if String.contains_any(program, "/\\") and !is_whole(program) then program = File.join_path(folder, program)
+
     // Its timeout, or the call's.
     *timeout := task.timeout
-    if seconds := seconds_member(arguments, "timeout", task.timeout) {
-        timeout = seconds
-    }
-    else if bad_seconds {
+    if seconds := seconds_member(arguments, "timeout", task.timeout) is bad_seconds {
         tool_result(out, bad_seconds, true)
         return
     }
+
+    timeout = seconds
     if task.queue == "" {
         run_program(out, task.name, ⟨folder: folder, timeout: timeout⟩, program, command)
         return
     }
+
     with waited := queue_turn(task.queue) {
         *note := ""
         if waited >= 1 then note = "(it waited «seconds_text(f64'i64'(waited + 0.5))» for its turn in the «task.queue» queue)\n"
@@ -779,7 +835,7 @@ run_task :: (out: *String.Builder, task: Task, arguments: Json.Json_Value) {
 queue_turn :: #with (queue: string -> waited: f64) {
     start := Time.instant()
     folder := `scratch File.join_path(config.folder, config.output_folder)
-    if !File.folder_exists(folder) { if File.create_folder(folder) is os_error { } }
+    if !File.folder_exists(folder) { if File.create_folder(folder) is { case os_error: _ } }
     path := `scratch File.join_path(folder, "«queue».«config.machine».lock")
     turn, held := take_turn(path)
     waited = Time.since(start).in_seconds()
@@ -796,6 +852,7 @@ queue_turn :: #with (queue: string -> waited: f64) {
             if file := OS_Windows.create_file(path, .WRITE, ⟨⟩, .OPEN_ALWAYS) {
                 turn = file
                 held = true
+
                 return
             }
             else if absent {
@@ -803,6 +860,7 @@ queue_turn :: #with (queue: string -> waited: f64) {
             }
             else if os_error {
                 if os_error != .SHARING_VIOLATION then return
+
                 System.sleep(250)
             }
         }
@@ -817,15 +875,14 @@ queue_turn :: #with (queue: string -> waited: f64) {
     take_turn :: (path: string -> turn: i64, held: bool) {
         turn = -1
         held = false
-        if file := OS_Linux.open(path, OS_Linux.O_CREAT | OS_Linux.O_RDWR | OS_Linux.O_CLOEXEC) {
+        if file := OS_Linux.open(path, OS_Linux.O_CREAT | OS_Linux.O_RDWR | OS_Linux.O_CLOEXEC) is not os_error {
             if OS_Linux.lock_file(file) is os_error {
                 OS_Linux.close(file)
                 return
             }
+
             turn = file
             held = true
-        }
-        else if os_error {
         }
     }
 
@@ -834,12 +891,12 @@ queue_turn :: #with (queue: string -> waited: f64) {
     }
 }
 
-//- Changing the tasks
+// - Changing the tasks
 
 // buckram.json as it is (an object), or an empty one if there's none.
 read_config_file :: (-> value: Json.Json_Value) [bad_config: string] {
     value = Json.Json_Value.object(⟨⟩)
-    *contents := ""                              // (in scratch: what's parsed from it is copied)
+    *contents := "" // (in scratch: what's parsed from it is copied)
     *read := false
     *unreadable := false
     *why: File.System_Error
@@ -853,14 +910,15 @@ read_config_file :: (-> value: Json.Json_Value) [bad_config: string] {
         contents = found
         read = true
     }
+
     if unreadable then fail: bad_config = "«CONFIG_FILE» can't be read («why»)"
+
     if read {
-        if parsed := Json.parse_json(contents) {
-            if parsed is object { value = parsed } else { fail: bad_config = "«CONFIG_FILE» isn't a JSON object, so it isn't changed" }
-        }
-        else if bad_json {
+        if parsed := Json.parse_json(contents) is bad_json
             fail: bad_config = "«CONFIG_FILE» isn't JSON (at byte «bad_json.at»: «bad_json.why»), so it isn't changed: fix it with edit"
-        }
+
+        if parsed is object { value = parsed }
+        else { fail: bad_config = "«CONFIG_FILE» isn't a JSON object, so it isn't changed" }
     }
 }
 
@@ -874,17 +932,21 @@ with_member :: (object: Json.Json_Object, name: string, value: Json.Json_Value, 
         if n == name and !done {
             done = true
             if remove then continue
+
             names.add(n)
             values.add(value)
             continue
         }
+
         names.add(n)
         values.add(object.values[i])
     }
+
     if !done and !remove {
         names.add(name)
         values.add(value)
     }
+
     return ⟨names, values⟩
 }
 
@@ -894,9 +956,7 @@ write_config_file :: (value: Json.Json_Value) [bad_config: string] {
         *out: String.Builder
         Json.write_json(out, value, 2)
         out.add("\n")
-        if File.write_file(File.join_path(config.folder, CONFIG_FILE), out) {
-        }
-        else if absent {
+        if File.write_file(File.join_path(config.folder, CONFIG_FILE), out) is absent {
             fail: bad_config = "«CONFIG_FILE» can't be written: the project's folder isn't there"
         }
         else if os_error {
@@ -907,16 +967,21 @@ write_config_file :: (value: Json.Json_Value) [bad_config: string] {
 
 // An object's members, or none for anything else.
 as_object :: (value: Json.Json_Value -> Json.Json_Object) {
-    if value is object { return object }
+    if value is object then return object
+
     return ⟨⟩
 }
 
 // A task's name: letters, digits and _, as a tool's name is best.
 good_name :: (name: string -> bool) {
-    if name.count == 0 or name.count > 48 then return false
+    if name.count == 0 or name.count > 48
+        return false
+
     for c: name {
-        if !((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c == "_") then return false
+        if !((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c == "_")
+            return false
     }
+
     return true
 }
 
@@ -927,21 +992,25 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             tool_result(out, "a task's name is letters, digits and _ (up to 48), as a tool's is: not '«name»'", true)
             return
         }
+
         if is_own_tool(name) {
             tool_result(out, "'«name»' is one of buckram's own tools, so a task can't have that name", true)
             return
         }
+
         run := texts_member(arguments, "run")
         if run.count == 0 {
             tool_result(out, "add_task needs run: the program and its arguments, as a list of strings, the program first", true)
             return
         }
+
         *takes := text_member(arguments, "arguments")
         if takes == "" then takes = "none"
         if takes != "none" and takes != "list" and takes != "joined" {
             tool_result(out, #"a task's arguments is "none", "list" or "joined", not "«takes»""#, true)
             return
         }
+
         // The task, as buckram.json holds one.
         *names: [..] string
         *values: [..] Json.Json_Value
@@ -950,16 +1019,19 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             names.add("description")
             values.add(Json.Json_Value.text(description))
         }
+
         *pieces: [..] Json.Json_Value
         for piece: run { pieces.add(Json.Json_Value.text(piece)) }
         *file: Json.Json_Value
-        if read := read_config_file() { file = read }
-        else if bad_config {
+        if read := read_config_file() is bad_config {
             tool_result(out, bad_config, true)
             return
         }
+
+        file = read
         *tasks := Json.Json_Object⟨⟩
-        if listed := Json.member(file, "tasks") is not absent { tasks = as_object(listed) }
+        if listed := Json.member(file, "tasks") is not absent then tasks = as_object(listed)
+
         // Its run: this system's command, in a task with one for each (the
         // other's kept), or in any task of a file whose tasks give one for
         // each (a folder more than one system shares, where a command tried
@@ -970,6 +1042,7 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                 if old is object then shared = true
             }
         }
+
         this_only := Json.Json_Value.object(with_member(Json.Json_Object⟨⟩, THIS_SYSTEM, Json.Json_Value.list(pieces), false))
         *run_value := Json.Json_Value.list(pieces)
         *how := "added to «CONFIG_FILE»"
@@ -977,6 +1050,7 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             run_value = this_only
             how = "added to «CONFIG_FILE» for «THIS_SYSTEM» (its tasks give a command for each system)"
         }
+
         if existing := Json.member(Json.Json_Value.object(tasks), name) is not absent {
             how = "replaced in «CONFIG_FILE»"
             if old_run := Json.member(existing, "run") is not absent {
@@ -995,24 +1069,28 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                 }
             }
         }
+
         names.add("run")
         values.add(run_value)
         if takes != "none" {
             names.add("arguments")
             values.add(Json.Json_Value.text(takes))
         }
+
         if t := Json.member(arguments, "timeout") is not absent {
             if t is number {
                 names.add("timeout")
                 values.add(t)
             }
         }
+
         task := Json.Json_Value.object(⟨names, values⟩)
         updated := Json.Json_Value.object(with_member(as_object(file), "tasks", Json.Json_Value.object(with_member(tasks, name, task, false)), false))
         if write_config_file(updated) is bad_config {
             tool_result(out, bad_config, true)
             return
         }
+
         tool_result(out, "the task '«name»' is «how». It's a tool of its own once the client lists buckram's tools again (buckram has told it they've changed); until then, task with name '«name»' runs it.", false)
     }
 }
@@ -1021,19 +1099,22 @@ remove_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
     `scratch {
         name := text_member(arguments, "name")
         *file: Json.Json_Value
-        if read := read_config_file() { file = read }
-        else if bad_config {
+        if read := read_config_file() is bad_config {
             tool_result(out, bad_config, true)
             return
         }
+
+        file = read
         *tasks := Json.Json_Object⟨⟩
-        if listed := Json.member(file, "tasks") is not absent { tasks = as_object(listed) }
+        if listed := Json.member(file, "tasks") is not absent then tasks = as_object(listed)
         *existing: Json.Json_Value
-        if found := Json.member(Json.Json_Value.object(tasks), name) { existing = found }
-        else if absent {
+        if found := Json.member(Json.Json_Value.object(tasks), name) is absent {
             tool_result(out, "there's no task '«name»' in «CONFIG_FILE» (its tasks for «THIS_SYSTEM»: «task_names()»)", true)
             return
         }
+
+        existing = found
+
         // From a task with a command for each system, only this one's; any
         // other goes whole.
         *updated_tasks := with_member(tasks, name, ⟨⟩, true)
@@ -1046,6 +1127,7 @@ remove_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                     tool_result(out, "the task '«name»' has no command for «THIS_SYSTEM», so it's left as it is (its commands are for «String.join(object.names, ", ")»)", true)
                     return
                 }
+
                 rest := with_member(object, THIS_SYSTEM, ⟨⟩, true)
                 if rest.names.count > 0 {
                     updated_tasks = with_member(tasks, name, Json.Json_Value.object(with_member(as_object(existing), "run", Json.Json_Value.object(rest), false)), false)
@@ -1053,11 +1135,13 @@ remove_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                 }
             }
         }
+
         updated := Json.Json_Value.object(with_member(as_object(file), "tasks", Json.Json_Value.object(updated_tasks), false))
         if write_config_file(updated) is bad_config {
             tool_result(out, bad_config, true)
             return
         }
+
         tool_result(out, "the task '«name»' is «how»", false)
     }
 }
@@ -1068,22 +1152,22 @@ run_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
         tool_result(out, "run needs a program", true)
         return
     }
+
     if is_git(program) {
         tool_result(out, "git goes through the git tool: it takes any of git's commands as operation (with arguments, message and folder), and saves the working tree first when one could lose work", true)
         return
     }
+
     *folder := text_member(arguments, "folder")
     if folder == "" { folder = config.folder } else { folder = in_project(folder) }
     *timeout := DEFAULT_TIMEOUT
-    if seconds := seconds_member(arguments, "timeout", DEFAULT_TIMEOUT) {
-        timeout = seconds
-    }
-    else if bad_seconds {
+    if seconds := seconds_member(arguments, "timeout", DEFAULT_TIMEOUT) is bad_seconds {
         tool_result(out, bad_seconds, true)
         return
     }
-    run_program(out, "run", ⟨folder: folder, input: text_member(arguments, "input"), timeout: timeout, environment: variables_member(arguments, "environment")⟩,
-                program, texts_member(arguments, "arguments"))
+
+    timeout = seconds
+    run_program(out, "run", ⟨folder: folder, input: text_member(arguments, "input"), timeout: timeout, environment: variables_member(arguments, "environment")⟩, program, texts_member(arguments, "arguments"))
 }
 
 // A member that's an object of names and values, as changes to a program's
@@ -1097,6 +1181,7 @@ variables_member :: (value: Json.Json_Value, name: string -> [] System.Environme
                 else if item is none { changes.add(⟨name: object.names[i], removed: true⟩) }
             }
         }
+
         return changes
     }
     else if absent {
@@ -1113,31 +1198,34 @@ is_git :: (program: string -> bool) {
 git_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
     `scratch {
         *operation := text_member(arguments, "operation")
-        if operation == "" then operation = text_member(arguments, "command")     // (its name before 741)
+        if operation == "" then operation = text_member(arguments, "command") // (its name before 741)
         if operation == "" {
             tool_result(out, "git needs an operation: status, diff, log, show, add, commit, or any other of git's commands", true)
             return
         }
+
         *folder := text_member(arguments, "folder")
         if folder == "" { folder = config.folder } else { folder = in_project(folder) }
         extra := texts_member(arguments, "arguments")
+
         // One that makes a loss permanent is run only when asked to be.
         loss := permanent_loss(operation, extra)
         if loss.count > 0 and !bool_member(arguments, "permanent") {
             tool_result(out, "git «operation» «String.join(extra, " ")» «loss»: that can't be undone, so it's run only with \"permanent\": true", true)
             return
         }
+
         // One that can lose uncommitted work: the working tree is saved first.
         *saved := ""
         if !only_looks(operation, extra) {
-            if commit := save_working_tree(folder, operation) {
-                saved = commit
-            }
-            else if failed {
+            if commit := save_working_tree(folder, operation) is failed {
                 tool_result(out, "the working tree couldn't be saved first, so git «operation» wasn't run: «failed»", true)
                 return
             }
+
+            saved = commit
         }
+
         *line: [..] string
         line.add("-c")
         line.add("core.quotepath=false")
@@ -1155,11 +1243,13 @@ git_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                 return
             }
         }
+
         for piece: extra { line.add(piece) }
         *note := ""
         if saved.count > 0 {
             note = "(the working tree was saved first, untracked files too, as commit «saved[:12]»: git restore --source=«saved[:12]» -- <path> brings a file back)\n"
         }
+
         run_program(out, "git", ⟨folder: folder, input: input, timeout: DEFAULT_TIMEOUT⟩, "git", line, note)
     }
 }
@@ -1172,20 +1262,33 @@ git_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
 // nothing's there to answer it.
 message_elsewhere :: (extra: [] string -> bool) {
     for piece: extra {
-        if piece == "--no-edit" or piece == "--fixup" or piece == "--reuse-message" or piece == "--file" then return true
-        if String.starts_with(piece, "-C") or String.starts_with(piece, "-F") then return true
-        if String.starts_with(piece, "--reuse-message=") or String.starts_with(piece, "--file=") then return true
-        if String.starts_with(piece, "--fixup=") and !String.starts_with(piece, "--fixup=amend:") and !String.starts_with(piece, "--fixup=reword:") then return true
+        if piece == "--no-edit" or piece == "--fixup" or piece == "--reuse-message" or piece == "--file"
+            return true
+
+        if String.starts_with(piece, "-C") or String.starts_with(piece, "-F")
+            return true
+
+        if String.starts_with(piece, "--reuse-message=") or String.starts_with(piece, "--file=")
+            return true
+
+        if String.starts_with(piece, "--fixup=") and !String.starts_with(piece, "--fixup=amend:") and !String.starts_with(piece, "--fixup=reword:")
+            return true
     }
+
     return false
 }
 
 // Does a git command only look, or only add to what's kept?
 only_looks :: (operation: string, extra: [] string -> bool) {
-    if operation == "stash" then return extra.count > 0 and (extra[0] == "list" or extra[0] == "show")
-    if operation == "worktree" then return extra.count > 0 and extra[0] == "list"
-    if operation == "reflog" then return extra.count == 0 or extra[0] == "show" or extra[0] == "exists" or String.starts_with(extra[0], "-")
+    if operation is {
+        case "stash": return extra.count > 0 and (extra[0] == "list" or extra[0] == "show")
+        case "worktree": return extra.count > 0 and extra[0] == "list"
+        case "reflog": return extra.count == 0 or extra[0] == "show" or extra[0] == "exists" or String.starts_with(extra[0], "-")
+        case: _
+    }
+
     for name: String.split(LOOKING, " ") { if name == operation then return true }
+
     return false
 }
 
@@ -1193,13 +1296,18 @@ only_looks :: (operation: string, extra: [] string -> bool) {
 // reflog (how lost commits are found again), pruning what's unreachable
 // at once, or overwriting history on a remote.
 permanent_loss :: (operation: string, extra: [] string -> string) {
-    if operation == "reflog" and extra.count > 0 and (extra[0] == "expire" or extra[0] == "delete") then return "drops reflog entries, how lost commits are found again"
+    if operation == "reflog" and extra.count > 0 and (extra[0] == "expire" or extra[0] == "delete")
+        return "drops reflog entries, how lost commits are found again"
+
     if operation == "prune" then return "deletes what no ref or reflog reaches"
+
     if operation == "gc" {
         for piece: extra {
-            if String.starts_with(piece, "--prune") and piece != "--prune=never" then return "deletes what no ref or reflog reaches"
+            if String.starts_with(piece, "--prune") and piece != "--prune=never"
+                return "deletes what no ref or reflog reaches"
         }
     }
+
     if operation == "push" {
         for piece: extra {
             if piece == "-f" or String.starts_with(piece, "--force") or piece == "--mirror" or piece == "--delete" or piece == "-d" or String.starts_with(piece, "+") or String.starts_with(piece, ":") {
@@ -1207,6 +1315,7 @@ permanent_loss :: (operation: string, extra: [] string -> string) {
             }
         }
     }
+
     return ""
 }
 
@@ -1218,38 +1327,50 @@ save_working_tree :: (folder: string, operation: string -> commit: string) [fail
     commit = ""
     status := git_output(folder, "status", "--porcelain", "--untracked-files=all")
     if status.failed then fail: failed = status.text
-    if String.trim(status.text).count == 0 then return
+
+    if String.trim(status.text).count == 0
+        return
+
     index := git_path(folder, "index")
     if index.failed then fail: failed = index.text
+
     copy := git_path(folder, "buckram-saved-index")
     if copy.failed then fail: failed = copy.text
+
     if File.file_exists(index.text) {
-        if File.copy_file(index.text, copy.text) is absent or os_error then fail: failed = "the index can't be copied to «copy.text»"
+        if File.copy_file(index.text, copy.text) is absent or os_error
+            fail: failed = "the index can't be copied to «copy.text»"
     }
+
     // GIT_INDEX_FILE names the copy for these two commands only, then is put
     // back as it was (removed, if it wasn't set): the command itself, and
     // any later one, finds its own index, which for one in another folder
     // or worktree isn't this folder's.
     *had_index_file := false
     *index_file_was := ""
-    if value := `scratch System.environment("GIT_INDEX_FILE") {
+    if value := `scratch System.environment("GIT_INDEX_FILE") is not absent or os_error {
         had_index_file = true
         index_file_was = value
     }
-    else if absent or os_error {
-    }
-    if System.set_environment("GIT_INDEX_FILE", copy.text) is os_error then fail: failed = "GIT_INDEX_FILE can't be set"
+
+    if System.set_environment("GIT_INDEX_FILE", copy.text) is os_error
+        fail: failed = "GIT_INDEX_FILE can't be set"
+
     added := git_output(folder, "add", "-A")
     tree := git_output(folder, "write-tree")
     if had_index_file {
-        if System.set_environment("GIT_INDEX_FILE", index_file_was) is os_error then fail: failed = "GIT_INDEX_FILE can't be set back"
+        if System.set_environment("GIT_INDEX_FILE", index_file_was) is os_error
+            fail: failed = "GIT_INDEX_FILE can't be set back"
     }
     else {
-        if System.remove_environment("GIT_INDEX_FILE") is os_error then fail: failed = "GIT_INDEX_FILE can't be removed"
+        if System.remove_environment("GIT_INDEX_FILE") is os_error
+            fail: failed = "GIT_INDEX_FILE can't be removed"
     }
-    if File.delete_file(copy.text) is absent or os_error { }
+
+    if File.delete_file(copy.text) is { case absent, os_error: _ }
     if added.failed then fail: failed = added.text
     if tree.failed then fail: failed = tree.text
+
     *made: Git_Output = ⟨⟩
     message := "buckram: the working tree before git «operation»"
     head := `scratch git_output(folder, "rev-parse", "--verify", "--quiet", "HEAD")
@@ -1259,11 +1380,14 @@ save_working_tree :: (folder: string, operation: string -> commit: string) [fail
     else {
         made = git_output(folder, "-c", "user.name=buckram", "-c", "user.email=buckram@localhost", "commit-tree", String.trim(tree.text), "-p", String.trim(head.text), "-m", message)
     }
+
     if made.failed then fail: failed = made.text
+
     commit = String.trim(made.text)
     when := `scratch Time.now().local().format("YYYYMMDD-HHmmss-SSS")
     kept := git_output(folder, "update-ref", "refs/buckram/saved/«when»", commit)
     if kept.failed then fail: failed = kept.text
+
     prune_saved(folder)
 }
 
@@ -1278,13 +1402,17 @@ prune_saved :: (folder: string) {
     `scratch {
         listed := git_output(folder, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/buckram/saved/")
         if listed.failed then return
+
         cutoff := (Time.now() - Time.days(SAVED_DAYS)).local().format("YYYYMMDD")
         for line: listed.text.split("\n") {
             name := String.trim(line)
             if name.count < 8 then continue
+
             *digits := true
             for c: name[:8] { if c < "0" or c > "9" then digits = false }
-            if !digits or name[:8] >= cutoff then continue
+            if !digits or name[:8] >= cutoff
+                continue
+
             deleted := git_output(folder, "update-ref", "-d", "refs/buckram/saved/«name»")
             if deleted.failed { }
         }
@@ -1313,6 +1441,7 @@ git_output :: (folder: string, .. arguments: string -> result: Git_Output) {
 git_path :: (folder: string, name: string -> result: Git_Output) {
     result = git_output(folder, "rev-parse", "--git-path", name)
     if result.failed then return
+
     path := String.trim(result.text)
     if is_whole(path) { result.text = path } else { result.text = File.join_path(folder, path) }
 }
@@ -1320,12 +1449,15 @@ git_path :: (folder: string, name: string -> result: Git_Output) {
 // A path the agent gives: the project's, unless it's whole already.
 in_project :: (path: string -> string) {
     if is_whole(path) then return path
+
     return File.join_path(config.folder, path)
 }
 
 // Is the `path` whole (C:/x, /x, or \x), not from a folder?
 is_whole :: (path: string -> bool) {
-    if path.count >= 2 and path[1] == ":" then return true
+    if path.count >= 2 and path[1] == ":"
+        return true
+
     return String.starts_with(path, "/") or String.starts_with(path, "\\")
 }
 
@@ -1339,7 +1471,7 @@ Edit :: struct {
 Changed :: struct {
     path: string
     text: string
-    made: bool              // a new file
+    made: bool // a new file
 }
 
 // The kth edit, checked as the tool's own parameters are: its fields known,
@@ -1361,27 +1493,32 @@ read_edit :: (item: Json.Json_Value, k: i64 -> e: Edit, error: string) {
         error = "edit «k» isn't an object: each is {file, old, new}, with count if not 1"
         return
     }
-    for name: [] string⌈"file", "old", "new"⌋ {
-        if found := Json.member(item, name) {
-            if found is text {
-                if name == "file" then e.file = text
-                if name == "old" then e.old = text
-                if name == "new" then e.new = text
-            }
-            else {
-                error = "edit «k»'s «name» isn't text"
-                return
-            }
-        }
-        else if absent {
+
+    for name: [] string⟦"file", "old", "new"⟧ {
+        if found := Json.member(item, name) is absent {
             error = #"edit «k» has no «name»: each edit is {file, old, new}, with count if not 1, and an old of "" makes a new file"#
             return
         }
+
+        if found is text {
+            if name is {
+                case "file": e.file = text
+                case "old": e.old = text
+                case "new": e.new = text
+                case: _
+            }
+        }
+        else {
+            error = "edit «k»'s «name» isn't text"
+            return
+        }
     }
+
     if e.file == "" {
         error = "edit «k»'s file is empty: give the file's path"
         return
     }
+
     if found := Json.member(item, "count") is not absent {
         *ok := false
         if found is number {
@@ -1392,6 +1529,7 @@ read_edit :: (item: Json.Json_Value, k: i64 -> e: Edit, error: string) {
                 }
             }
         }
+
         if !ok {
             error = "edit «k»'s count is how many times its old text is in the file: a whole number, 1 or more"
             return
@@ -1410,14 +1548,17 @@ edit_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                         tool_result(out, "«error» (nothing was written)", true)
                         return
                     }
+
                     edits.add(e)
                 }
             }
         }
+
         if edits.count == 0 {
             tool_result(out, "edit needs edits: a list of {file, old, new}", true)
             return
         }
+
         // Each file's text, with the edits made in turn; nothing written until
         // all are found.
         *files: [..] Changed
@@ -1434,34 +1575,39 @@ edit_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                         tool_result(out, "edit «k + 1»: there's no file «e.file» (nothing was written)", true)
                         return
                     }
+
                     files.add(⟨path, "", true⟩)
                 }
                 else if os_error {
                     tool_result(out, "edit «k + 1»: «e.file» can't be read: «os_error» (nothing was written)", true)
                     return
                 }
+
                 at = files.count - 1
             }
+
             *f := ^files[at]
             if e.old == "" {
                 if !f.made or f.text != "" {
                     tool_result(out, "edit «k + 1»: an empty old text makes a new file, but «e.file» exists (nothing was written)", true)
                     return
                 }
+
                 f.text = e.new
                 continue
             }
+
             found := String.count_of(f.text, e.old)
             if found != e.count {
                 tool_result(out, "edit «k + 1»: its old text is in «e.file» «found» time«plural(found)», not «e.count» (nothing was written)", true)
                 return
             }
+
             f.text = String.replace(f.text, e.old, e.new)
         }
+
         for f: files {
-            if File.write_file(f.path, f.text) {
-            }
-            else if absent {
+            if File.write_file(f.path, f.text) is absent {
                 tool_result(out, "«f.path» can't be written (its folder isn't there): the files before it in the list were", true)
                 return
             }
@@ -1470,6 +1616,7 @@ edit_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                 return
             }
         }
+
         tool_result(out, "«edits.count» edit«plural(edits.count)» made, in «files.count» file«plural(files.count)»", false)
     }
 }
@@ -1487,6 +1634,7 @@ run_program :: (out: *String.Builder, tool_name: string, options: System.Run_Opt
             if output.count > 0 and !String.ends_with(output, "\n") then text.add("\n")
             text.add("--- errors ---\n", errors)
         }
+
         tool_result(out, limited(tool_name, text.build_and_reset()), timed_out or code != 0)
         if timed_out or code != 0 {
             *said := first_line(errors)
@@ -1508,8 +1656,9 @@ run_program :: (out: *String.Builder, tool_name: string, options: System.Run_Opt
 // start), the whole of it kept in the output folder.
 limited :: (tool_name: string, text: string -> string) {
     if text.count <= config.output_limit then return text
+
     folder := `scratch File.join_path(config.folder, config.output_folder)
-    if !File.folder_exists(folder) { if File.create_folder(folder) is os_error { } }
+    if !File.folder_exists(folder) { if File.create_folder(folder) is { case os_error: _ } }
     path := `scratch File.join_path(folder, "«tool_name».«config.machine».txt")
     *kept := "(it couldn't be kept)"
     if File.write_file(path, text) is not absent or os_error then kept = "all of it is in «path»"
@@ -1518,6 +1667,7 @@ limited :: (tool_name: string, text: string -> string) {
     while head > 0 and (text[head] & 0xC0) == 0x80 { head -= 1 }
     *tail := text.count - half
     while tail < text.count and (text[tail] & 0xC0) == 0x80 { tail += 1 }
+
     return "«text[:head]»\n... «tail - head» bytes left out here; «kept» ...\n«text[tail:]»"
 }
 
@@ -1532,13 +1682,16 @@ first_line :: (text: string -> string) {
     for line: text.split("\n") {
         trimmed := String.trim(line)
         if trimmed.count == 0 then continue
+
         *end := trimmed.count
         if end > WHY_LIMIT {
             end = WHY_LIMIT
             while end > 0 and (trimmed[end] & 0xC0) == 0x80 { end -= 1 }
         }
+
         return trimmed[:end]
     }
+
     return ""
 }
 
@@ -1547,4 +1700,10 @@ tool_result :: (out: *String.Builder, text: string, is_error: bool) {
     out.add(#"{"content":[{"type":"text","text":"#)
     Json.write_json_text(out, text)
     out.add(#"}],"isError":«is_error»}"#)
+}
+
+// One message, from its input; the answer (if it needs one) to its output.
+main :: () {
+    config = load_config()
+    if line := read_line() is not end_of_input then handle(line)
 }

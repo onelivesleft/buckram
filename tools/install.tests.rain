@@ -6,7 +6,7 @@ LOG :: "# buckram's changes\n\nAbout it.\n\n## Unreleased\n\nA new tool\nA fix\n
 paths_are_escaped_for_p4 :: () #test {
     with scratch.rewind()
     `scratch {
-        got := p4_escaped([] string⌈"C:/Tools/Buckram/a@b/c.rain", "C:/x/100%#1*.txt", "C:/plain.md"⌋)
+        got := p4_escaped([] string⟦"C:/Tools/Buckram/a@b/c.rain", "C:/x/100%#1*.txt", "C:/plain.md"⟧)
         assert(got[0] == "C:/Tools/Buckram/a%40b/c.rain", got[0])
         assert(got[1] == "C:/x/100%25%231%2A.txt", got[1])
         assert(got[2] == "C:/plain.md")
@@ -23,6 +23,7 @@ versions_are_read_and_bumped :: () #test {
     else if invalid {
         assert(false, "1.2.3 is a version")
     }
+
     if _, _, _ := parse_version("1.2") is not invalid then assert(false, "1.2 isn't")
     if _, _, _ := parse_version("1.x.3") is not invalid then assert(false, "1.x.3 isn't")
 }
@@ -36,6 +37,7 @@ notes_become_the_versions :: () #test {
             assert(false, "it has Unreleased")
             return
         }
+
         assert(notes == "A new tool\nA fix", notes)
         log := released(LOG, "0.4.1", notes)
         assert(log == "# buckram's changes\n\nAbout it.\n\n## Unreleased\n\n## v0.4.1\n\nA new tool\nA fix\n\n## v0.4.0\n\nThe first\n", log)
@@ -43,6 +45,7 @@ notes_become_the_versions :: () #test {
             assert(false, "still has Unreleased")
             return
         }
+
         assert(again == "", "Unreleased is emptied")
         assert(section_of(log, "0.4.1") == "A new tool\nA fix")
         assert(section_of(log, "0.4.0") == "The first")
