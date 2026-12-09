@@ -6,7 +6,7 @@ LOG :: "# buckram's changes\n\nAbout it.\n\n## Unreleased\n\nA new tool\nA fix\n
 paths_are_escaped_for_p4 :: () #test {
     with scratch.rewind()
     `scratch {
-        got := p4_escaped([] string⌈"C:/Tools/Buckram/a@b/c.rain", "C:/x/100%#1*.txt", "C:/plain.md"⌋)
+        got := p4_escaped([] string⟦"C:/Tools/Buckram/a@b/c.rain", "C:/x/100%#1*.txt", "C:/plain.md"⟧)
         assert(got[0] == "C:/Tools/Buckram/a%40b/c.rain", got[0])
         assert(got[1] == "C:/x/100%25%231%2A.txt", got[1])
         assert(got[2] == "C:/plain.md")

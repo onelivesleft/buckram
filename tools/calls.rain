@@ -256,8 +256,8 @@ add_logs :: (path: string, logs: *[..] string) {
 }
 
 Options :: struct {
-    paths: [..] string ⟦positional, help: "logs, or folders whose calls.*.jsonl are read (build/buckram by default)"⟧
-    since: string ⟦help: "leaves out calls before then: a time as the log writes them, or its start (a day: 2026-11-14)"⟧
+    paths: [..] string ⌈positional, help: "logs, or folders whose calls.*.jsonl are read (build/buckram by default)"⌋
+    since: string ⌈help: "leaves out calls before then: a time as the log writes them, or its start (a day: 2026-11-14)"⌋
 }
 
 main :: (args: [] string) [usage: string] {

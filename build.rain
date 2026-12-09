@@ -39,7 +39,7 @@ build_one :: (compiler: string, here: string, old: string, source: string, exe: 
 
         // What a build through LLVM leaves beside it (its IR, object, and
         // clang's messages): not buckram's.
-        for leftover: [] string⌈".ll", ".o", ".llvm.txt"⌋ {
+        for leftover: [] string⟦".ll", ".o", ".llvm.txt"⟧ {
             if File.delete_file("«built»«leftover»") is { case absent, os_error: _ }
         }
 
