@@ -473,7 +473,7 @@ main :: (args: [] string) {
             writing.start(writer(core, config))
             *workers: Thread_Group
             with thread_group(workers) {
-                for WORKERS { workers.start(worker(core)) }
+                for 1 <= WORKERS { workers.start(worker(core)) }
                 read_messages()
                 jobs.close()
             }
