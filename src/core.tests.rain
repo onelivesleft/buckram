@@ -12,6 +12,10 @@ agents_names_are_taken :: () #test {
     assert(renamed_as("processes", #"{"id": 5, "action": "end"}"#) == #"{"ids":[5],"operation":"end"}"#)
     assert(renamed_as("run", #"{"program": "x", "args": ["a"]}"#) == #"{"program":"x","arguments":["a"]}"#)
     assert(renamed_as("edit", #"{"edits": [{"path": "a.txt", "old": "x", "new": "y"}]}"#) == #"{"edits":[{"file":"a.txt","old":"x","new":"y"}]}"#)
+
+    // (as a client sends a name its schema hasn't: its value as text)
+    assert(renamed_as("run", #"{"program": "x", "args": "[\"a\", \"b\"]"}"#) == #"{"program":"x","arguments":["a","b"]}"#)
+    assert(renamed_as("processes", #"{"id": "5"}"#) == #"{"ids":[5]}"#)
 }
 
 agents_names_left_alone :: () #test {

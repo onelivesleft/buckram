@@ -620,7 +620,10 @@ renamed :: (tool_name: string, object: Json.Json_Object -> Json.Json_Value) {
     *values: [..] Json.Json_Value
     *added: [..] Json.Json_Value // a test's names, or a module: put in its arguments
     for name, k: object.names {
-        value := object.values[k]
+        // (a client that hasn't the name in the tool's schema sends its value
+        // as text: a list or a number written in it is taken as one)
+        given := object.values[k]
+        value := if name == "args" or name == "id" or name == "names" then unquoted(given) else given
         if name == "args" and takes_arguments and !has("arguments") {
             names.add("arguments")
             values.add(value)
@@ -671,6 +674,19 @@ renamed :: (tool_name: string, object: Json.Json_Object -> Json.Json_Value) {
     }
 
     return .object(⟨names, values⟩)
+}
+
+// A value given as text that's JSON's list or number ("[\"a\"]", "5"),
+// as that; any other as it is.
+unquoted :: (value: Json.Json_Value -> Json.Json_Value) {
+    if value is text {
+        if parsed := Json.parse_json(text) is bad_json
+            return value
+
+        if parsed is list or number then return parsed
+    }
+
+    return value
 }
 
 // Does the task of that name take arguments?
