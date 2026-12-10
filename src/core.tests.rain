@@ -1,0 +1,22 @@
+// What agents_names makes of the names agents give.
+renamed_as :: (tool_name: string, given: string -> string) {
+    if value := `scratch Json.parse_json(given) {
+        return Json.to_json(`scratch agents_names(tool_name, value))
+    }
+    else if bad_json {
+        return "bad json: «bad_json»"
+    }
+}
+
+agents_names_are_taken :: () #test {
+    assert(renamed_as("processes", #"{"id": 5, "action": "end"}"#) == #"{"ids":[5],"operation":"end"}"#)
+    assert(renamed_as("run", #"{"program": "x", "args": ["a"]}"#) == #"{"program":"x","arguments":["a"]}"#)
+    assert(renamed_as("edit", #"{"edits": [{"path": "a.txt", "old": "x", "new": "y"}]}"#) == #"{"edits":[{"file":"a.txt","old":"x","new":"y"}]}"#)
+}
+
+agents_names_left_alone :: () #test {
+    // (one that could mean another thing is still the tool's to refuse)
+    assert(renamed_as("files", #"{"folder": "x"}"#) == #"{"folder":"x"}"#)
+    assert(renamed_as("run", #"{"args": ["a"], "arguments": ["b"]}"#) == #"{"args":["a"],"arguments":["b"]}"#)
+    assert(renamed_as("processes", #"{"ids": [1], "id": 2}"#) == #"{"ids":[1],"id":2}"#)
+}

@@ -19,7 +19,8 @@
 //                commit's message is given as text, never on a command line);
 //                before one that can lose uncommitted work, the working tree
 //                is saved as a commit, and one that makes a loss permanent
-//                takes "permanent": true
+//                takes "permanent": true; a timeout ends one that waits (a
+//                rebase on an editor)
 //   edit         exact replacements in files, all or none
 //   files        list, copy, move and delete files and folders (files.rain)
 //   processes    list running processes, or end them (files.rain)
@@ -76,7 +77,8 @@
 //
 // Every tool refuses a parameter it hasn't (naming those it has), or one
 // of the wrong type (saying what to give), rather than dropping it or
-// reading it as empty.
+// reading it as empty; but a name agents give one that can mean only that
+// one is taken as it (args as arguments: `agents_names`).
 
 #import Console
 #import File
@@ -452,7 +454,7 @@ list_tools :: (out: *String.Builder) {
         out.add(#"{"tools":["#)
         tool(out, "run", "Runs a program and waits for it: the program (a path, or a name on the PATH), its arguments as a list (each arrives exactly as given), and if wanted the folder it starts in (the project's by default), its standard input, its environment variables (an object of names and values, over buckram's own for this program alone: a value of null removes one; for a program that reads its settings only from them, not for switches a command line can give), and a timeout in seconds (600 by default; it ends what the program started too). Gives its exit code, output and errors. Not git: that's the git tool's.", #"{"type":"object","properties":{"program":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"input":{"type":"string"},"environment":{"type":"object","additionalProperties":{"type":["string","null"]}},"timeout":{"type":"number"}},"required":["program"]}"#)
         out.add(",")
-        tool(out, "git", #"Runs any of git's commands (operation: status, diff, log, add, commit, checkout, reset, rebase, stash...) with more arguments as a list, in the project or in folder. A commit takes its message as message (given to git as its input, never on a command line), unless its arguments give one (--amend --no-edit, -C <commit>, --fixup=<commit>, -F <file>). Before a command that can lose uncommitted work (checkout, reset, restore, stash, clean, rebase...), the working tree is saved as a commit, untracked files too (but not ignored ones), without touching it or the index, and the result begins with the commit, from which `git restore --source=<commit> -- <path>` brings a file back (they're kept as refs/buckram/saved/* for 30 days). One that makes a loss permanent (reflog expire or delete, gc --prune, prune, a forced push or a deleted remote branch) runs only with "permanent": true: ask the user first."#, #"{"type":"object","properties":{"operation":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"message":{"type":"string"},"folder":{"type":"string"},"permanent":{"type":"boolean"}},"required":["operation"]}"#)
+        tool(out, "git", #"Runs any of git's commands (operation: status, diff, log, add, commit, checkout, reset, rebase, stash...) with more arguments as a list, in the project or in folder. A commit takes its message as message (given to git as its input, never on a command line), unless its arguments give one (--amend --no-edit, -C <commit>, --fixup=<commit>, -F <file>). Before a command that can lose uncommitted work (checkout, reset, restore, stash, clean, rebase...), the working tree is saved as a commit, untracked files too (but not ignored ones), without touching it or the index, and the result begins with the commit, from which `git restore --source=<commit> -- <path>` brings a file back (they're kept as refs/buckram/saved/* for 30 days). One that makes a loss permanent (reflog expire or delete, gc --prune, prune, a forced push or a deleted remote branch) runs only with "permanent": true: ask the user first."#, #"{"type":"object","properties":{"operation":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"message":{"type":"string"},"folder":{"type":"string"},"permanent":{"type":"boolean"},"timeout":{"type":"number"}},"required":["operation"]}"#)
         out.add(",")
         tool(out, "edit", #"Makes exact replacements in files, all or none: each edit's old text must be in its file exactly count times (1 by default), and every one is replaced with new. If any edit's old text isn't found as often, nothing is written. A file with no old text ("") that doesn't exist is made with new as its contents. Paths are the project's."#, #"{"type":"object","properties":{"edits":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"},"count":{"type":"integer"}},"required":["file","old","new"]}}},"required":["edits"]}"#)
         out.add(",")
@@ -543,11 +545,13 @@ record_call :: (name: string, arguments: Json.Json_Value, took: Time.Duration, r
     }
 }
 
-call_named_tool :: (out: *String.Builder, name: string, arguments: Json.Json_Value) {
+call_named_tool :: (out: *String.Builder, name: string, given: Json.Json_Value) {
+    arguments := agents_names(name, given)
+
     // Each tool's parameters: one it hasn't is refused, rather than
     // dropped without a word.
     if name == "run" { if takes_only(out, name, arguments, "program:text arguments:texts folder:text input:text environment:variables timeout:seconds") then run_tool(out, arguments); return }
-    if name == "git" { if takes_only(out, name, arguments, "operation:text command:text arguments:texts message:text folder:text permanent:bool") then git_tool(out, arguments); return }
+    if name == "git" { if takes_only(out, name, arguments, "operation:text command:text arguments:texts message:text folder:text permanent:bool timeout:seconds") then git_tool(out, arguments); return }
     if name == "edit" { if takes_only(out, name, arguments, "edits:list") then edit_tool(out, arguments); return }
     if name == "files" { if takes_only(out, name, arguments, "operation:text path:text all:bool from:text to:text paths:texts") then files_tool(out, arguments); return }
     if name == "processes" { if takes_only(out, name, arguments, "operation:text name:text ids:integers") then processes_tool(out, arguments); return }
@@ -587,6 +591,123 @@ call_named_tool :: (out: *String.Builder, name: string, arguments: Json.Json_Val
     }
 
     tool_result(out, "there's no tool '«name»'", true)
+}
+
+// The names agents give a parameter that can mean only one of this tool's,
+// made that one, so the call needn't be made again: args is arguments
+// (wherever there's an arguments), id is ids (processes', a list of one),
+// action is operation (files' and processes'), a test's names and
+// module_tests' module go in its arguments, and an edit's path is its
+// file. One that could mean another thing (a folder for files, a command
+// for run) is still refused by `takes_only`.
+agents_names :: (tool_name: string, given: Json.Json_Value -> Json.Json_Value) {
+    if given is object
+        return renamed(tool_name, object)
+
+    return given
+}
+
+// `agents_names`' for an object of parameters.
+renamed :: (tool_name: string, object: Json.Json_Object -> Json.Json_Value) {
+    takes_arguments := tool_name == "run" or tool_name == "git" or tool_name == "task" or tool_takes_arguments(tool_name)
+
+    has :: (other: string -> bool) {
+        for n: object.names { if n == other then return true }
+        return false
+    }
+
+    *names: [..] string
+    *values: [..] Json.Json_Value
+    *added: [..] Json.Json_Value // a test's names, or a module: put in its arguments
+    for name, k: object.names {
+        value := object.values[k]
+        if name == "args" and takes_arguments and !has("arguments") {
+            names.add("arguments")
+            values.add(value)
+        }
+        else if name == "id" and tool_name == "processes" and !has("ids") {
+            *one: [1] Json.Json_Value in #arena
+            one[0] = value
+            names.add("ids")
+            values.add(Json.Json_Value.list(one))
+        }
+        else if name == "action" and (tool_name == "files" or tool_name == "processes") and !has("operation") {
+            names.add("operation")
+            values.add(value)
+        }
+        else if (name == "names" and (tool_name == "test" or tool_name == "test_linux")) or (name == "module" and tool_name == "module_tests") {
+            if value is list { for item: list { `scratch added.add(item) } }
+            else { `scratch added.add(value) }
+        }
+        else if name == "edits" and tool_name == "edit" {
+            names.add(name)
+            values.add(edit_list_names(value))
+        }
+        else {
+            names.add(name)
+            values.add(value)
+        }
+    }
+
+    if added.count > 0 {
+        // After what arguments gives (a module first: it's what -test: names).
+        *all: [..] Json.Json_Value
+        if tool_name == "module_tests" { for item: added { all.add(item) } }
+        *at := -1
+        for n, i: names { if n == "arguments" then at = i }
+        if at >= 0 {
+            if values[at] is list { for item: list { all.add(item) } }
+            else { all.add(values[at]) }
+        }
+
+        if tool_name != "module_tests" { for item: added { all.add(item) } }
+        if at >= 0 {
+            values[at] = Json.Json_Value.list(all)
+        }
+        else {
+            names.add("arguments")
+            values.add(Json.Json_Value.list(all))
+        }
+    }
+
+    return .object(⟨names, values⟩)
+}
+
+// Does the task of that name take arguments?
+tool_takes_arguments :: (tool_name: string -> bool) {
+    for task: config.tasks {
+        if task.name == tool_name
+            return task.takes != .NONE
+    }
+
+    return false
+}
+
+// A list of edits, each with `edit_names`' names.
+edit_list_names :: (value: Json.Json_Value -> Json.Json_Value) {
+    if value is list {
+        *edits: [..] Json.Json_Value
+        for item: list { edits.add(edit_names(item)) }
+
+        return .list(edits)
+    }
+
+    return value
+}
+
+// An edit whose path is its file (as agents write it), with file.
+edit_names :: (item: Json.Json_Value -> Json.Json_Value) {
+    if item is object {
+        if _ := Json.member(item, "file") is not absent
+            return item
+
+        *names: [..] string
+        for name: object.names { names.add(if name == "path" then "file" else name) }
+
+        return .object(⟨names, object.values⟩)
+    }
+
+    return item
 }
 
 // Does the call give only parameters the tool has, each of its type? Its
@@ -1250,7 +1371,13 @@ git_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             note = "(the working tree was saved first, untracked files too, as commit «saved[:12]»: git restore --source=«saved[:12]» -- <path> brings a file back)\n"
         }
 
-        run_program(out, "git", ⟨folder: folder, input: input, timeout: DEFAULT_TIMEOUT⟩, "git", line, note)
+        // (a rebase waiting on an editor, say, is ended there)
+        if timeout := seconds_member(arguments, "timeout", DEFAULT_TIMEOUT) is bad_seconds {
+            tool_result(out, bad_seconds, true)
+            return
+        }
+
+        run_program(out, "git", ⟨folder: folder, input: input, timeout: timeout⟩, "git", line, note)
     }
 }
 
