@@ -197,13 +197,13 @@ load_config :: (-> loaded: Config) {
 
             if declared := Json.member(value, "tasks") is not absent {
                 if declared is object {
-                    for name, i: object.names {
+                    for given, name: object {
                         if is_own_tool(name) {
                             log("the task '«name»' has the name of one of buckram's own tools, so it's left out")
                             continue
                         }
 
-                        if task := read_task(name, object.values[i]) {
+                        if task := read_task(name, given) {
                             tasks.add(task)
                         }
                         else if bad_task {
@@ -241,13 +241,12 @@ read_task :: (name: string, value: Json.Json_Value -> task: Task) [bad_task: str
         }
         else if run is object {
             *systems: String.Builder
-            for system, i: object.names {
+            for given, system: object {
                 // (built in the global arena: a frame string here would
                 // make the region checks take `task` to be in the frame too)
                 if system != "windows" and system != "linux"
                     fail: bad_task = `global #"its run's systems are "windows" and "linux", not "«system»""#
 
-                given := object.values[i]
                 *good := false
                 if given is list {
                     if system == THIS_SYSTEM {
@@ -619,10 +618,9 @@ renamed :: (tool_name: string, object: Json.Json_Object -> Json.Json_Value) {
     *names: [..] string
     *values: [..] Json.Json_Value
     *added: [..] Json.Json_Value // a test's names, or a module: put in its arguments
-    for name, k: object.names {
+    for given, name: object {
         // (a client that hasn't the name in the tool's schema sends its value
         // as text: a list or a number written in it is taken as one)
-        given := object.values[k]
         value := if name == "args" or name == "id" or name == "names" then unquoted(given) else given
         if name == "args" and takes_arguments and !has("arguments") {
             names.add("arguments")
@@ -744,7 +742,7 @@ takes_only :: (out: *String.Builder, tool_name: string, arguments: Json.Json_Val
     }
 
     if arguments is object {
-        for given, k: object.names {
+        for supplied, given: object {
             *type := ""
             for parameter: `scratch String.split(parameters, " ") { if before_colon(parameter) == given then type = after_colon(parameter) }
             if type == "" {
@@ -752,7 +750,7 @@ takes_only :: (out: *String.Builder, tool_name: string, arguments: Json.Json_Val
                 return false
             }
 
-            why := `scratch wrong_type(object.values[k], type)
+            why := `scratch wrong_type(supplied, type)
             if why != "" {
                 tool_result(out, "«possessive(tool_name)» «given» «why»", true)
                 return false
@@ -1065,7 +1063,7 @@ with_member :: (object: Json.Json_Object, name: string, value: Json.Json_Value, 
     *names: [..] string
     *values: [..] Json.Json_Value
     *done := false
-    for n, i: object.names {
+    for v, n: object {
         if n == name and !done {
             done = true
             if remove then continue
@@ -1076,7 +1074,7 @@ with_member :: (object: Json.Json_Object, name: string, value: Json.Json_Value, 
         }
 
         names.add(n)
-        values.add(object.values[i])
+        values.add(v)
     }
 
     if !done and !remove {
