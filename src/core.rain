@@ -321,7 +321,7 @@ machine_name :: (-> string) {
 
     *out: String.Builder
     for c: `scratch String.to_lower(host) {
-        if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c == "-" or c == "_" { out.add_byte(c) } else { out.add("_") }
+        if String.is_letter(c) or String.is_digit(c) or c == "-" or c == "_" { out.add_byte(c) } else { out.add("_") }
     }
 
     if out.count == 0 then out.add("unknown")
@@ -469,8 +469,7 @@ list_tools :: (out: *String.Builder) {
 
         if listed.count == 0 then listed.add("none yet")
         names := listed.build_and_reset()
-        *others := ""
-        if config.elsewhere.count > 0 then others = " Tasks with commands only for other systems, so not here: «elsewhere_names()»."
+        others := if config.elsewhere.count > 0 then " Tasks with commands only for other systems, so not here: «elsewhere_names()»." else ""
         tool(out, "task", "Runs one of the project's tasks (from buckram.json) by name, with arguments as a list for one that takes them, a folder to run it in (a worktree, say: its programs given as paths are then that folder's), and a timeout in seconds if not its own: the way to run a task added since the tools were last listed. Its tasks now, for «THIS_SYSTEM»: «names».«others»", #"{"type":"object","properties":{"name":{"type":"string"},"arguments":«ARGUMENTS_SCHEMA»,"folder":{"type":"string"},"timeout":{"type":"number"}},"required":["name"]}"#)
         out.add(",")
         tool(out, "add_task", #"Adds a task to the project's buckram.json, or replaces one of the name: a program and its arguments (run, the program first; one given as a path is the project's), a description, whether it takes more arguments as a list (arguments: "none", "list", or "joined" for a list whose first is joined to the run's last piece, as "-test:" and a name), and a timeout in seconds. A task that has a command for each system («THIS_SYSTEM» and «OTHER_SYSTEM») gets this one's, the other's kept; so does any task when the file's tasks give a command for each, as a folder more than one system shares does (its one command stays the other's); in any other file it's one command for every system. It becomes a tool of its own once the client lists the tools again (buckram tells it to); task runs it meanwhile."#, #"{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"run":«ARGUMENTS_SCHEMA»,"arguments":{"type":"string","enum":["none","list","joined"]},"timeout":{"type":"number"}},"required":["name","run"]}"#)
@@ -574,8 +573,7 @@ call_named_tool :: (out: *String.Builder, name: string, given: Json.Json_Value) 
 
     for task: config.tasks {
         if task.name == name {
-            *parameters := "folder:text timeout:seconds"
-            if task.takes != .NONE then parameters = "arguments:texts folder:text timeout:seconds"
+            parameters := if task.takes != .NONE then "arguments:texts folder:text timeout:seconds" else "folder:text timeout:seconds"
             if takes_only(out, name, arguments, parameters) then run_task(out, task, arguments)
 
             return
@@ -955,8 +953,7 @@ run_task :: (out: *String.Builder, task: Task, arguments: Json.Json_Value) {
     }
 
     with waited := queue_turn(task.queue) {
-        *note := ""
-        if waited >= 1 then note = "(it waited «seconds_text(f64'i64'(waited + 0.5))» for its turn in the «task.queue» queue)\n"
+        note := if waited >= 1 then "(it waited «seconds_text(f64'i64'(waited + 0.5))» for its turn in the «task.queue» queue)\n" else ""
         run_program(out, task.name, ⟨folder: folder, timeout: timeout⟩, program, command, note)
     }
 }
@@ -1113,7 +1110,7 @@ good_name :: (name: string -> bool) {
         return false
 
     for c: name {
-        if !((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c == "_")
+        if !String.is_letter(c) and !String.is_digit(c) and c != "_"
             return false
     }
 
@@ -1483,31 +1480,13 @@ save_working_tree :: (folder: string, operation: string -> commit: string) [fail
             fail: failed = "the index can't be copied to «copy.text»"
     }
 
-    // GIT_INDEX_FILE names the copy for these two commands only, then is put
-    // back as it was (removed, if it wasn't set): the command itself, and
-    // any later one, finds its own index, which for one in another folder
-    // or worktree isn't this folder's.
-    *had_index_file := false
-    *index_file_was := ""
-    if value := `scratch System.environment("GIT_INDEX_FILE") is not absent or os_error {
-        had_index_file = true
-        index_file_was = value
-    }
-
-    if System.set_environment("GIT_INDEX_FILE", copy.text) is os_error
-        fail: failed = "GIT_INDEX_FILE can't be set"
-
-    added := git_output(folder, "add", "-A")
-    tree := git_output(folder, "write-tree")
-    if had_index_file {
-        if System.set_environment("GIT_INDEX_FILE", index_file_was) is os_error
-            fail: failed = "GIT_INDEX_FILE can't be set back"
-    }
-    else {
-        if System.remove_environment("GIT_INDEX_FILE") is os_error
-            fail: failed = "GIT_INDEX_FILE can't be removed"
-    }
-
+    // GIT_INDEX_FILE names the copy for these two commands alone (never set
+    // in buckram itself): the command itself, and any other running, finds
+    // its own index, which for one in another folder or worktree isn't this
+    // folder's.
+    through_copy := [] System.Environment_Change⟦⟨"GIT_INDEX_FILE", copy.text⟩⟧
+    added := git_output_with(folder, through_copy, "add", "-A")
+    tree := git_output_with(folder, through_copy, "write-tree")
     if File.delete_file(copy.text) is { case absent, os_error: _ }
     if added.failed then fail: failed = added.text
     if tree.failed then fail: failed = tree.text
@@ -1550,7 +1529,7 @@ prune_saved :: (folder: string) {
             if name.count < 8 then continue
 
             *digits := true
-            for c: name[:8] { if c < "0" or c > "9" then digits = false }
+            for c: name[:8] { if !String.is_digit(c) then digits = false }
             if !digits or name[:8] >= cutoff
                 continue
 
@@ -1567,9 +1546,14 @@ Git_Output :: struct {
     failed: bool
 }
 
-git_output :: (folder: string, .. arguments: string -> result: Git_Output) {
+git_output :: (folder: string, .. arguments: string -> Git_Output) {
+    return git_output_with(folder, ⟨⟩, arguments..)
+}
+
+// The same, with these environment variables set for the command alone.
+git_output_with :: (folder: string, environment: [] System.Environment_Change, .. arguments: string -> result: Git_Output) {
     result = ⟨⟩
-    if code, output, errors, timed_out, _ := System.run_with(⟨folder: folder, timeout: 120⟩, "git", arguments..) {
+    if code, output, errors, timed_out, _ := System.run_with(⟨folder: folder, timeout: 120, environment: environment⟩, "git", arguments..) {
         result.text = output
         if code != 0 or timed_out then result = ⟨"git «String.join(arguments, " ")»: «String.trim(errors)»", true⟩
     }
@@ -1780,8 +1764,7 @@ run_program :: (out: *String.Builder, tool_name: string, options: System.Run_Opt
         if timed_out or code != 0 {
             *said := first_line(errors)
             if said == "" then said = first_line(output)
-            *head := "exit code «code»"
-            if timed_out then head = "timed out after «seconds_text(options.timeout)»"
+            head := if timed_out then "timed out after «seconds_text(options.timeout)»" else "exit code «code»"
             if said == "" { why_failed = `global String.copy(head) } else { why_failed = `global "«head»: «said»" }
         }
     }
@@ -1801,8 +1784,7 @@ limited :: (tool_name: string, text: string -> string) {
     folder := `scratch File.join_path(config.folder, config.output_folder)
     if !File.folder_exists(folder) { if File.create_folder(folder) is { case os_error: _ } }
     path := `scratch File.join_path(folder, "«tool_name».«config.machine».txt")
-    *kept := "(it couldn't be kept)"
-    if File.write_file(path, text) is not absent or os_error then kept = "all of it is in «path»"
+    kept := if File.write_file(path, text) is not absent or os_error then "all of it is in «path»" else "(it couldn't be kept)"
     half := config.output_limit / 2
     *head := half
     while head > 0 and (text[head] & 0xC0) == 0x80 { head -= 1 }

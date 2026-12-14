@@ -112,8 +112,7 @@ entries_of :: (folder: string, everything: bool -> entries: [] File.Entry) [abse
 
 copy_or_move :: (out: *String.Builder, arguments: Json.Json_Value, moving: bool) {
     `scratch {
-        *verb := "copy"
-        if moving then verb = "move"
+        verb := if moving then "move" else "copy"
         from_given := text_member(arguments, "from")
         to_given := text_member(arguments, "to")
         if from_given == "" or to_given == "" {
@@ -153,8 +152,7 @@ copy_or_move :: (out: *String.Builder, arguments: Json.Json_Value, moving: bool)
 
         if File.folder_exists(from) {
             if count, in_use := copy_folder(from, to) {
-                *note := ""
-                if in_use > 0 then note = " («in_use» there in use, so moved into old_exes beside them first, where they run on)"
+                note := if in_use > 0 then " («in_use» there in use, so moved into old_exes beside them first, where they run on)" else ""
                 tool_result(out, "copied «from_given» to «to_given»: «count» file«plural(count)»«note»", false)
             }
             else if os_error {
@@ -398,8 +396,7 @@ kept_whole :: (path: string -> string) {
 // A path made whole, with /, and no / at its end; on Windows, whose paths
 // are the same in any case, in lower case.
 comparable_path :: (path: string -> string) {
-    *whole := path
-    if full := `scratch File.full_path(path) is not os_error then whole = full
+    whole := if full := `scratch File.full_path(path) is os_error then path else full
     #if #program.os == .WINDOWS {
         return String.to_lower(String.trim_end_any(`scratch String.replace(whole, "\\", "/"), "/"))
     }
@@ -462,8 +459,7 @@ processes_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                 shown += 1
             }
 
-            *which := ""
-            if name != "" then which = " named like «name»"
+            which := if name != "" then " named like «name»" else ""
             text.add("«shown» process«plural_es(shown)»«which» (id, parent, program)")
             tool_result(out, limited("processes", text.build_and_reset()), false)
 

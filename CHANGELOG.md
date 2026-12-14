@@ -12,6 +12,7 @@ changelist is submitted keeps its version, and adds any new notes to it.
 
 ## Unreleased
 
+- What saves the working tree before a git command gives GIT_INDEX_FILE to its own two commands alone, rather than setting it in buckram for as long as they run. bin/'s programs aren't rebuilt.
 - A parameter named as agents name it, where the name can mean only one of the tool's, is taken as that one rather than refused: `args` as `arguments`, `id` as `ids` (a list of one), `action` as `operation` (files' and processes'), a test's `names` and module_tests' `module` into its `arguments`, an edit's `path` as its `file`; a value of such a name given as text holding a JSON list or number (as a client sends a name its schema hasn't) is taken as that. Ambiguous ones (`folder` on files, `command` on run) are still refused. `git` takes a `timeout` (a rebase waiting on an editor ends there). bin/'s programs are rebuilt.
 - Its source (the stub, the core, build.rain and the tools) is written to the style rules rain's compiler now holds code to: STYLE.md's layout, failure tested first, switches, named arguments. No change in what it does; bin/'s programs aren't rebuilt.
 - A task's `queue`, a name, makes its runs take turns with the other runs of that queue's tasks, every session's on the machine (a lock file in `output_folder`, let go as the run ends however it ends): for a build that uses the whole machine, where four at once took 12-14 minutes against about 8 in turn. A run that waited says how long.
