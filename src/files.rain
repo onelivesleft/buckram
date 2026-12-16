@@ -504,9 +504,7 @@ processes_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             for wanted: ids { if wanted == id then picked = true }
             if !picked then continue
 
-            *runs_buckram := false
-            for k: kept { if k == p.id then runs_buckram = true }
-            if runs_buckram {
+            if kept.contains(p.id) {
                 text.add("«p.name» («p.id») is buckram, or runs it: left running\n")
                 continue
             }

@@ -80,6 +80,7 @@
 // reading it as empty; but a name agents give one that can mean only that
 // one is taken as it (args as arguments: `agents_names`).
 
+#import Array
 #import Console
 #import File
 #import Json
@@ -1253,9 +1254,7 @@ remove_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
         *how := "taken out of «CONFIG_FILE»"
         if run := Json.member(existing, "run") is not absent {
             if run is object {
-                *has_this := false
-                for system: object.names { if system == THIS_SYSTEM then has_this = true }
-                if !has_this {
+                if !object.names.contains(THIS_SYSTEM) {
                     tool_result(out, "the task '«name»' has no command for «THIS_SYSTEM», so it's left as it is (its commands are for «String.join(object.names, ", ")»)", true)
                     return
                 }
