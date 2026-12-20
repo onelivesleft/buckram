@@ -184,6 +184,7 @@ log :: (text: string) {
     // fails, it runs on as it is.
     run_from_copy :: (args: [] string) {
         with scratch.rewind()
+
         `scratch {
             *original := ""
             if path := Linux.executable_path() is os_error
@@ -286,6 +287,7 @@ kept_tools :: (path: string, state: string, id: string -> answer: string) [absen
 // reading it never sees half of one.
 keep_tools :: (path: string, state: string, answer: string) {
     with scratch.rewind()
+
     if at := String.first_index(answer, #","result":"#) is absent
         return
 
@@ -301,6 +303,7 @@ keep_tools :: (path: string, state: string, answer: string) {
 
 handle :: (line: string) {
     with scratch.rewind()
+
     `scratch {
         if String.trim(line).count == 0
             return
@@ -374,6 +377,7 @@ handle :: (line: string) {
 // tools/list's).
 run_core :: (core_path: string, job: Job) {
     with scratch.rewind()
+
     `scratch {
         if code, out, errors, _, _ := System.run_with(⟨input: job.line⟩, core_path) {
             if errors.count > 0 then write(.ERROR, errors)
@@ -397,6 +401,7 @@ run_core :: (core_path: string, job: Job) {
 
 initialize :: (id: Json.Json_Value, params: Json.Json_Value) {
     with scratch.rewind()
+
     `scratch {
         *version := PROTOCOL
         if given := Json.member(params, "protocolVersion") is not absent {

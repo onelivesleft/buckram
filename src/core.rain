@@ -384,6 +384,7 @@ texts_member :: (value: Json.Json_Value, name: string -> [] string) {
 
 handle :: (line: string) {
     with scratch.rewind()
+
     `scratch {
         if String.trim(line).count == 0
             return
@@ -422,6 +423,7 @@ handle :: (line: string) {
 
 respond :: (id: Json.Json_Value, result: string) {
     with scratch.rewind()
+
     `scratch {
         *out: String.Builder
         out.add(#"{"jsonrpc":"2.0","id":"#)
@@ -433,6 +435,7 @@ respond :: (id: Json.Json_Value, result: string) {
 
 respond_error :: (id: Json.Json_Value, code: i64, message: string) {
     with scratch.rewind()
+
     `scratch {
         *out: String.Builder
         out.add(#"{"jsonrpc":"2.0","id":"#)
