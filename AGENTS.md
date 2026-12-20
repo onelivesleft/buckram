@@ -150,6 +150,18 @@ A tool's result is an error when its program exits with a code other than
 6. **Tell the project's next agent**: a line in its `AGENTS.md` (or
    `CLAUDE.md`) saying its commands are buckram tasks.
 
+## Only 'rain
+
+In this repository, write everything in 'rain, the throwaway too: a script to
+read a file, convert one or count something is a `.rain` file (in a scratch
+folder), run with `rain -run file.rain`. Don't switch to Python, Node or
+another language because it has a library for something: `rain -query:modules
+WORD` finds rain's modules whose description holds a word, and `rain
+-query:module Name` gives one's interface. If 'rain has no module for it, that
+module is wanted: say which is missing and offer to make it in `C:\rain`, where
+every project can use it, rather than working round it here. A hook
+(`C:\rain\tools\rain_only`) refuses Python in a project with this section.
+
 ## Working on buckram
 
 - **The files:** [src/files.rain](src/files.rain) has the `files` and
