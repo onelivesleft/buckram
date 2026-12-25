@@ -93,7 +93,7 @@ list_files :: (out: *String.Builder, arguments: Json.Json_Value) {
 
 // A folder's entries, or with `everything` all beneath it.
 entries_of :: (folder: string, everything: bool -> entries: [] File.Entry) [absent, os_error: File.System_Error] {
-    entries = ⟨⟩
+    entries = ⦃⦄
     if everything {
         if found := File.all_files(folder) is absent { fail: absent }
         else if os_error { fail: os_error = os_error }

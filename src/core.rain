@@ -165,7 +165,7 @@ log :: (text: string) {
 // - buckram.json
 
 load_config :: (-> loaded: Config) {
-    loaded = ⟨⟩
+    loaded = ⦃⦄
     loaded.folder = System.current_folder()
     loaded.output_limit = 8192
     loaded.output_folder = "build/buckram"
@@ -211,7 +211,7 @@ load_config :: (-> loaded: Config) {
                             log("the task '«name»': «bad_task»")
                         }
                         else if only_for {
-                            elsewhere.add(⟨name, only_for⟩)
+                            elsewhere.add(⦃name, only_for⦄)
                         }
                     }
                 }
@@ -231,7 +231,7 @@ load_config :: (-> loaded: Config) {
 // "linux" lists). One with commands only for others fails with `only_for`,
 // which they are.
 read_task :: (name: string, value: Json.Json_Value -> task: Task) [bad_task: string, only_for: string] {
-    task = ⟨⟩
+    task = ⦃⦄
     task.name = name
     task.timeout = DEFAULT_TIMEOUT
     task.description = text_member(value, "description")
@@ -673,7 +673,7 @@ renamed :: (tool_name: string, object: Json.Json_Object -> Json.Json_Value) {
         }
     }
 
-    return .object(⟨names, values⟩)
+    return .object(⦃names, values⦄)
 }
 
 // A value given as text that's JSON's list or number ("[\"a\"]", "5"),
@@ -720,7 +720,7 @@ edit_names :: (item: Json.Json_Value -> Json.Json_Value) {
         *names: [..] string
         for name: object.names { names.add(if name == "path" then "file" else name) }
 
-        return .object(⟨names, object.values⟩)
+        return .object(⦃names, object.values⦄)
     }
 
     return item
@@ -952,13 +952,13 @@ run_task :: (out: *String.Builder, task: Task, arguments: Json.Json_Value) {
 
     timeout = seconds
     if task.queue == "" {
-        run_program(out, task.name, ⟨folder: folder, timeout: timeout⟩, program, command)
+        run_program(out, task.name, ⦃folder: folder, timeout: timeout⦄, program, command)
         return
     }
 
     with waited := queue_turn(task.queue) {
         note := if waited >= 1 then "(it waited «seconds_text(f64'i64'(waited + 0.5))» for its turn in the «task.queue» queue)\n" else ""
-        run_program(out, task.name, ⟨folder: folder, timeout: timeout⟩, program, command, note)
+        run_program(out, task.name, ⦃folder: folder, timeout: timeout⦄, program, command, note)
     }
 }
 
@@ -982,10 +982,10 @@ queue_turn :: #with (queue: string -> waited: f64) {
     // The file opened shared with nothing, which only one process can do
     // at a time: tried again each quarter of a second while another has it.
     take_turn :: (path: string -> turn: OS_Windows.File_Handle, held: bool) {
-        turn = ⟨⟩
+        turn = ⦃⦄
         held = false
         loop {
-            if file := OS_Windows.create_file(path, .WRITE, ⟨⟩, .OPEN_ALWAYS) {
+            if file := OS_Windows.create_file(path, .WRITE, ⦃⦄, .OPEN_ALWAYS) {
                 turn = file
                 held = true
 
@@ -1031,7 +1031,7 @@ queue_turn :: #with (queue: string -> waited: f64) {
 
 // buckram.json as it is (an object), or an empty one if there's none.
 read_config_file :: (-> value: Json.Json_Value) [bad_config: string] {
-    value = Json.Json_Value.object(⟨⟩)
+    value = Json.Json_Value.object(⦃⦄)
     *contents := "" // (in scratch: what's parsed from it is copied)
     *read := false
     *unreadable := false
@@ -1083,7 +1083,7 @@ with_member :: (object: Json.Json_Object, name: string, value: Json.Json_Value, 
         values.add(value)
     }
 
-    return ⟨names, values⟩
+    return ⦃names, values⦄
 }
 
 // Writes buckram.json, laid out to read.
@@ -1105,7 +1105,7 @@ write_config_file :: (value: Json.Json_Value) [bad_config: string] {
 as_object :: (value: Json.Json_Value -> Json.Json_Object) {
     if value is object then return object
 
-    return ⟨⟩
+    return ⦃⦄
 }
 
 // A task's name: letters, digits and _, as a tool's name is best.
@@ -1165,7 +1165,7 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
         }
 
         file = read
-        *tasks := Json.Json_Object⟨⟩
+        *tasks := Json.Json_Object⦃⦄
         if listed := Json.member(file, "tasks") is not absent then tasks = as_object(listed)
 
         // Its run: this system's command, in a task with one for each (the
@@ -1179,7 +1179,7 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             }
         }
 
-        this_only := Json.Json_Value.object(with_member(Json.Json_Object⟨⟩, THIS_SYSTEM, Json.Json_Value.list(pieces), false))
+        this_only := Json.Json_Value.object(with_member(Json.Json_Object⦃⦄, THIS_SYSTEM, Json.Json_Value.list(pieces), false))
         *run_value := Json.Json_Value.list(pieces)
         *how := "added to «CONFIG_FILE»"
         if shared {
@@ -1220,7 +1220,7 @@ add_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             }
         }
 
-        task := Json.Json_Value.object(⟨names, values⟩)
+        task := Json.Json_Value.object(⦃names, values⦄)
         updated := Json.Json_Value.object(with_member(as_object(file), "tasks", Json.Json_Value.object(with_member(tasks, name, task, false)), false))
         if write_config_file(updated) is bad_config {
             tool_result(out, bad_config, true)
@@ -1241,7 +1241,7 @@ remove_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
         }
 
         file = read
-        *tasks := Json.Json_Object⟨⟩
+        *tasks := Json.Json_Object⦃⦄
         if listed := Json.member(file, "tasks") is not absent then tasks = as_object(listed)
         *existing: Json.Json_Value
         if found := Json.member(Json.Json_Value.object(tasks), name) is absent {
@@ -1253,7 +1253,7 @@ remove_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
 
         // From a task with a command for each system, only this one's; any
         // other goes whole.
-        *updated_tasks := with_member(tasks, name, ⟨⟩, true)
+        *updated_tasks := with_member(tasks, name, ⦃⦄, true)
         *how := "taken out of «CONFIG_FILE»"
         if run := Json.member(existing, "run") is not absent {
             if run is object {
@@ -1262,7 +1262,7 @@ remove_task_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                     return
                 }
 
-                rest := with_member(object, THIS_SYSTEM, ⟨⟩, true)
+                rest := with_member(object, THIS_SYSTEM, ⦃⦄, true)
                 if rest.names.count > 0 {
                     updated_tasks = with_member(tasks, name, Json.Json_Value.object(with_member(as_object(existing), "run", Json.Json_Value.object(rest), false)), false)
                     how = "taken out of «CONFIG_FILE» for «THIS_SYSTEM» («String.join(rest.names, ", ")» keeps its command)"
@@ -1301,7 +1301,7 @@ run_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
     }
 
     timeout = seconds
-    run_program(out, "run", ⟨folder: folder, input: text_member(arguments, "input"), timeout: timeout, environment: variables_member(arguments, "environment")⟩, program, texts_member(arguments, "arguments"))
+    run_program(out, "run", ⦃folder: folder, input: text_member(arguments, "input"), timeout: timeout, environment: variables_member(arguments, "environment")⦄, program, texts_member(arguments, "arguments"))
 }
 
 // A member that's an object of names and values, as changes to a program's
@@ -1311,8 +1311,8 @@ variables_member :: (value: Json.Json_Value, name: string -> [] System.Environme
     if found := Json.member(value, name) {
         if found is object {
             for item, i: object.values {
-                if item is text { changes.add(⟨object.names[i], text⟩) }
-                else if item is none { changes.add(⟨name: object.names[i], removed: true⟩) }
+                if item is text { changes.add(⦃object.names[i], text⦄) }
+                else if item is none { changes.add(⦃name: object.names[i], removed: true⦄) }
             }
         }
 
@@ -1390,7 +1390,7 @@ git_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             return
         }
 
-        run_program(out, "git", ⟨folder: folder, input: input, timeout: timeout⟩, "git", line, note)
+        run_program(out, "git", ⦃folder: folder, input: input, timeout: timeout⦄, "git", line, note)
     }
 }
 
@@ -1486,14 +1486,14 @@ save_working_tree :: (folder: string, operation: string -> commit: string) [fail
     // in buckram itself): the command itself, and any other running, finds
     // its own index, which for one in another folder or worktree isn't this
     // folder's.
-    through_copy := [] System.Environment_Change⟦⟨"GIT_INDEX_FILE", copy.text⟩⟧
+    through_copy := [] System.Environment_Change⟦⦃"GIT_INDEX_FILE", copy.text⦄⟧
     added := git_output_with(folder, through_copy, "add", "-A")
     tree := git_output_with(folder, through_copy, "write-tree")
     if File.delete_file(copy.text) is { case absent, os_error: _ }
     if added.failed then fail: failed = added.text
     if tree.failed then fail: failed = tree.text
 
-    *made: Git_Output = ⟨⟩
+    *made: Git_Output = ⦃⦄
     message := "buckram: the working tree before git «operation»"
     head := `scratch git_output(folder, "rev-parse", "--verify", "--quiet", "HEAD")
     if head.failed or String.trim(head.text).count == 0 {
@@ -1549,18 +1549,18 @@ Git_Output :: struct {
 }
 
 git_output :: (folder: string, .. arguments: string -> Git_Output) {
-    return git_output_with(folder, ⟨⟩, arguments..)
+    return git_output_with(folder, ⦃⦄, arguments..)
 }
 
 // The same, with these environment variables set for the command alone.
 git_output_with :: (folder: string, environment: [] System.Environment_Change, .. arguments: string -> result: Git_Output) {
-    result = ⟨⟩
-    if code, output, errors, timed_out, _ := System.run_with(⟨folder: folder, timeout: 120, environment: environment⟩, "git", arguments..) {
+    result = ⦃⦄
+    if code, output, errors, timed_out, _ := System.run_with(⦃folder: folder, timeout: 120, environment: environment⦄, "git", arguments..) {
         result.text = output
-        if code != 0 or timed_out then result = ⟨"git «String.join(arguments, " ")»: «String.trim(errors)»", true⟩
+        if code != 0 or timed_out then result = ⦃"git «String.join(arguments, " ")»: «String.trim(errors)»", true⦄
     }
     else if absent or os_error {
-        result = ⟨"git can't be run", true⟩
+        result = ⦃"git can't be run", true⦄
     }
 }
 
@@ -1606,7 +1606,7 @@ Changed :: struct {
 // file), and count, if given, a whole number of times, 1 or more. Gives
 // the `error`, or "".
 read_edit :: (item: Json.Json_Value, k: i64 -> e: Edit, error: string) {
-    e = ⟨"", "", "", 1⟩
+    e = ⦃"", "", "", 1⦄
     error = ""
     if item is object {
         for given: object.names {
@@ -1695,7 +1695,7 @@ edit_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
             for f, i: files { if f.path == path then at = i }
             if at < 0 {
                 if text := File.read_file(path) {
-                    files.add(⟨path, text, false⟩)
+                    files.add(⦃path, text, false⦄)
                 }
                 else if absent {
                     if e.old != "" {
@@ -1703,7 +1703,7 @@ edit_tool :: (out: *String.Builder, arguments: Json.Json_Value) {
                         return
                     }
 
-                    files.add(⟨path, "", true⟩)
+                    files.add(⦃path, "", true⦄)
                 }
                 else if os_error {
                     tool_result(out, "edit «k + 1»: «e.file» can't be read: «os_error» (nothing was written)", true)

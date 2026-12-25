@@ -39,11 +39,11 @@ Call :: struct {
 
 Totals :: struct {
     since: string
-    tools: Table(string, Stat)
-    programs: Table(string, Stat) // run's programs, git's and files' operations
-    days: Table(string, Stat)
-    commands: Table(string, Stat) // whole commands
-    said: Table(string, Stat) // what the errors said (a log from before 2026-11-15 doesn't say)
+    tools: Table⟨string, Stat⟩
+    programs: Table⟨string, Stat⟩ // run's programs, git's and files' operations
+    days: Table⟨string, Stat⟩
+    commands: Table⟨string, Stat⟩ // whole commands
+    said: Table⟨string, Stat⟩ // what the errors said (a log from before 2026-11-15 doesn't say)
     slow: [..] Call // those of SLOW_MS or more
     failed: [..] Call
     quick: [..] Call // errors in under QUICK_MS, and edit's
@@ -105,10 +105,10 @@ add_word :: (out: *String.Builder, word: string) {
 }
 
 // One more call under the key (copied into the global arena the first time).
-record :: (table: *Table(string, Stat), key: string, ms: i64, failed: bool) {
+record :: (table: *Table⟨string, Stat⟩, key: string, ms: i64, failed: bool) {
     if !table.contains(key) {
         kept := `global String.copy(key)
-        `global table.set(kept, ⟨name: kept⟩)
+        `global table.set(kept, ⦃name: kept⦄)
     }
 
     if s := table.place(key) is not absent {
@@ -124,7 +124,7 @@ record :: (table: *Table(string, Stat), key: string, ms: i64, failed: bool) {
 }
 
 keep :: (list: *[..] Call, call: Call) {
-    kept := Call⟨time: `global String.copy(call.time), tool: `global String.copy(call.tool), what: `global String.copy(call.what), why: `global String.copy(call.why), ms: call.ms, bytes: call.bytes⟩
+    kept := Call⦃time: `global String.copy(call.time), tool: `global String.copy(call.tool), what: `global String.copy(call.what), why: `global String.copy(call.why), ms: call.ms, bytes: call.bytes⦄
     `global list.add(kept)
 }
 
@@ -208,7 +208,7 @@ clip :: (text: string, most: i64 -> string) #pure {
     return text[:end]
 }
 
-show :: (title: string, table: *Table(string, Stat), most: i64, by_calls: bool) {
+show :: (title: string, table: *Table⟨string, Stat⟩, most: i64, by_calls: bool) {
     with scratch.rewind()
 
     *rows: [..] Stat
@@ -224,7 +224,7 @@ show :: (title: string, table: *Table(string, Stat), most: i64, by_calls: bool) 
         shown += 1
         rate := if s.count > 0 then s.errors * 100 / s.count else 0
         avg := if s.count > 0 then s.ms / s.count else 0
-        echo("  «s.count, ⟨width: 6⟩» «s.errors, ⟨width: 6⟩» «rate, ⟨width: 3⟩» «s.quick_errors, ⟨width: 6⟩» «f64'(s.ms) / 1000.0, ⟨precision: 1, width: 9⟩» «avg, ⟨width: 8⟩» «s.max_ms, ⟨width: 9⟩»  «clip(s.name, 110)»")
+        echo("  «s.count, ⦃width: 6⦄» «s.errors, ⦃width: 6⦄» «rate, ⦃width: 3⦄» «s.quick_errors, ⦃width: 6⦄» «f64'(s.ms) / 1000.0, ⦃precision: 1, width: 9⦄» «avg, ⦃width: 8⦄» «s.max_ms, ⦃width: 9⦄»  «clip(s.name, 110)»")
     }
 }
 
@@ -232,7 +232,7 @@ show_calls :: (title: string, calls: [] Call) {
     echo("")
     echo("«title» («calls.count»)")
     for c: calls {
-        echo("  «c.time»  «f64'(c.ms) / 1000.0, ⟨precision: 1, width: 7⟩»s  «c.bytes, ⟨width: 7⟩»B  «c.tool»: «clip(c.what, 110)»")
+        echo("  «c.time»  «f64'(c.ms) / 1000.0, ⦃precision: 1, width: 7⦄»s  «c.bytes, ⦃width: 7⦄»B  «c.tool»: «clip(c.what, 110)»")
         if c.why.count > 0 then echo("      «clip(c.why, 150)»")
     }
 }
@@ -266,17 +266,16 @@ Options :: struct {
 main :: (args: [] string) [usage: string] {
     *totals: Totals
     *logs: [..] string
-    if options := args.parse(Options, "Sums up buckram's call logs.") {
-        totals.since = options.since
-        for path: options.paths { add_logs(path, logs) }
-    }
-    else if help {
+    if options := args.parse(Options, "Sums up buckram's call logs.") is help {
         write(help)
         return
     }
     else if bad_arguments {
         fail: usage = bad_arguments
     }
+
+    totals.since = options.since
+    for path: options.paths { add_logs(path, logs) }
 
     if logs.count == 0 then add_logs("build/buckram", logs)
     if logs.count == 0 then fail: usage = "there are no logs in build/buckram: give a log, or a folder of them"

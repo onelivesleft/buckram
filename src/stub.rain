@@ -97,8 +97,8 @@ Output :: struct {
     from_core: bool
 }
 
-jobs: Channel(Job, closes: true) = ⟨max_count: 1024⟩
-output: Channel(Output, closes: true) = ⟨max_count: 1024⟩
+jobs: Channel⟨Job, closes: true⟩ = ⦃max_count: 1024⦄
+output: Channel⟨Output, closes: true⟩ = ⦃max_count: 1024⦄
 
 // Reads each message and hands it on, until input ends.
 read_messages :: () {
@@ -120,12 +120,10 @@ read_messages :: () {
 // A worker: runs the core for each message it's given, until there are none.
 worker :: (core_path: string) {
     loop {
-        if memory, job := jobs.wait() {
-            run_core(core_path, job)
-        }
-        else if closed {
+        if memory, job := jobs.wait() is closed
             break
-        }
+
+        run_core(core_path, job)
     }
 }
 
@@ -135,20 +133,18 @@ writer :: (core_path: string, config_path: string) {
     *was_core := seen(core_path)
     *was_config := seen(config_path)
     loop {
-        if memory, line := output.wait() {
-            echo(line.text)
-            if line.from_core {
-                now_core := seen(core_path)
-                now_config := seen(config_path)
-                if now_core != was_core or now_config != was_config {
-                    echo(LIST_CHANGED)
-                    was_core = now_core
-                    was_config = now_config
-                }
-            }
-        }
-        else if closed {
+        if memory, line := output.wait() is closed
             break
+
+        echo(line.text)
+        if line.from_core {
+            now_core := seen(core_path)
+            now_config := seen(config_path)
+            if now_core != was_core or now_config != was_config {
+                echo(LIST_CHANGED)
+                was_core = now_core
+                was_config = now_config
+            }
         }
     }
 }
@@ -157,7 +153,7 @@ writer :: (core_path: string, config_path: string) {
 say :: (text: string, from_core: bool = false) {
     #if THREADED {
         *memory := arena()
-        line := `memory Output⟨String.copy(text), from_core⟩
+        line := `memory Output⦃String.copy(text), from_core⦄
         if output.send_waiting(memory, line) is { case closed: _ }
     }
     #else {
@@ -235,10 +231,10 @@ log :: (text: string) {
 
 seen :: (path: string -> Seen) {
     if entry := File.file_info(path) {
-        return ⟨true, entry.size, entry.modified⟩
+        return ⦃true, entry.size, entry.modified⦄
     }
     else if absent or os_error {
-        return ⟨⟩
+        return ⦃⦄
     }
 }
 
@@ -266,7 +262,7 @@ cache_path :: (project: string, core_path: string -> string) {
 
     hash := u64''Hash.meow([] u8'`scratch String.to_lower("«project»|«core_path»"))
 
-    return File.join_path(folder, "buckram-tools-«hash, ⟨base: 16⟩».json")
+    return File.join_path(folder, "buckram-tools-«hash, ⦃base: 16⦄».json")
 }
 
 // tools/list's kept answer, given this id, if it's for the state given.
@@ -364,11 +360,11 @@ handle :: (line: string) {
         // Anything else is the core's, on a worker.
         #if THREADED {
             *memory := arena()
-            job := `memory Job⟨String.copy(line), String.copy(id_text), String.copy(cache), String.copy(state)⟩
+            job := `memory Job⦃String.copy(line), String.copy(id_text), String.copy(cache), String.copy(state)⦄
             if jobs.send_waiting(memory, job) is { case closed: _ }
         }
         #else {
-            run_core(core, ⟨line, id_text, cache, state⟩)
+            run_core(core, ⦃line, id_text, cache, state⦄)
         }
     }
 }
@@ -379,7 +375,7 @@ run_core :: (core_path: string, job: Job) {
     with scratch.rewind()
 
     `scratch {
-        if code, out, errors, _, _ := System.run_with(⟨input: job.line⟩, core_path) {
+        if code, out, errors, _, _ := System.run_with(⦃input: job.line⦄, core_path) {
             if errors.count > 0 then write(.ERROR, errors)
             answer := String.trim(out)
             if answer.count > 0 {
