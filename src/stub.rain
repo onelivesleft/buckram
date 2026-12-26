@@ -37,6 +37,13 @@
 // path: when a build replaces it there, a stub running from it reads its
 // next pages from the new file, and dies.
 
+
+program {
+    rain: "0.1.0"
+    record_usage: false
+}
+
+
 #import Console
 #import File
 #import Hash

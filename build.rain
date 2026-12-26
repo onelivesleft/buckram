@@ -18,6 +18,10 @@
 // core runs only while it answers a message, so it's rarely in use; it's
 // treated the same way.)
 
+
+program { rain: "0.1.0" }
+
+
 #import Console
 #import File
 #import String

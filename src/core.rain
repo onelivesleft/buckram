@@ -80,6 +80,15 @@
 // reading it as empty; but a name agents give one that can mean only that
 // one is taken as it (args as arguments: `agents_names`).
 
+
+// (no usage record: the core runs afresh for each message, and each run
+// would leave a file in rain's cache until buckram's next build)
+program {
+    rain: "0.1.0"
+    record_usage: false
+}
+
+
 #import Array
 #import Console
 #import File

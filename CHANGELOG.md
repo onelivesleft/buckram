@@ -12,6 +12,7 @@ changelist is submitted keeps its version, and adds any new notes to it.
 
 ## Unreleased
 
+- Built with rain 0.1.0, which each program now names. A path Windows gives with half of a surrogate pair in it stays whole, so such a file can be listed, copied and given to a program. The stub and the core keep no usage record (`record_usage: false`): the core runs afresh for each message, and each run would leave a file in rain's cache. bin/'s programs are rebuilt.
 - What saves the working tree before a git command gives GIT_INDEX_FILE to its own two commands alone, rather than setting it in buckram for as long as they run. bin/'s programs aren't rebuilt.
 - A parameter named as agents name it, where the name can mean only one of the tool's, is taken as that one rather than refused: `args` as `arguments`, `id` as `ids` (a list of one), `action` as `operation` (files' and processes'), a test's `names` and module_tests' `module` into its `arguments`, an edit's `path` as its `file`; a value of such a name given as text holding a JSON list or number (as a client sends a name its schema hasn't) is taken as that. Ambiguous ones (`folder` on files, `command` on run) are still refused. `git` takes a `timeout` (a rebase waiting on an editor ends there). bin/'s programs are rebuilt.
 - Its source (the stub, the core, build.rain and the tools) is written to the style rules rain's compiler now holds code to: STYLE.md's layout, failure tested first, switches, named arguments. No change in what it does; bin/'s programs aren't rebuilt.
